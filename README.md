@@ -43,6 +43,61 @@ What it does: Handles the administrative sides of the business like:
 03. Voice-to-Action Workforce
     - Converts multilingual technician voice notes into structured business operations.
 
+## API
+
+The Flask app serves the dashboard at `/` and provides JSON endpoints:
+
+| Endpoint | Purpose |
+| :--- | :--- |
+| `GET /api/health` | Basic app health check |
+| `POST /api/auth/register` | Register a customer account |
+| `POST /api/auth/login` | Exchange email/password for a one-hour JWT access token |
+| `GET /api/auth/me` | Return the authenticated user's profile |
+| `GET, POST /api/users` | List users or create accounts (owner/admin restricted) |
+| `GET, POST /api/customers` | List or create customer payment records |
+| `GET, POST /api/services` | List or create services |
+| `GET, POST /api/tickets` | List or schedule jobs; list accepts `customer_id` and `status` filters |
+| `GET, PATCH /api/tickets/<ticket_id>` | Read or update a job's status, technician, schedule, equipment, or feedback |
+| `POST /api/receptionist/respond` | Draft a localized reply to a customer inquiry |
+| `POST /api/leads/extract` | Extract lead details from a transcript using Sarvam |
+| `POST /api/voice/transcribe` | Transcribe an uploaded audio file; send multipart field `audio` |
+| `POST /api/voice/invoice` | Structure a technician voice-note transcript into invoice fields |
+| `POST /api/voice/speak` | Convert text to speech; returns base64 audio chunks |
+| `GET, POST /api/payments` | List or record payments |
+| `POST /api/payments/<payment_id>/follow-up` | Draft a localized reminder for an unpaid payment |
+| `GET /api/briefing` | Generate a daily briefing; optional `date` and `language_code` query parameters |
+| `GET /api/recovery` | Find stalled jobs and overdue payments |
+| `GET /api/equipment/<equipment_id>/history` | Read a piece of equipment's service history |
+
+Send JSON request bodies with `Content-Type: application/json`, except for audio
+transcription, which uses `multipart/form-data`. Ticket `customer_id` values
+refer to `users.id` with the customer role; payment `customer_id` values refer
+to the separate `customers` table. Ticket creation also requires an existing
+service.
+
+## Authentication and roles
+
+Set `JWT_SECRET_KEY` in `.env` to a unique random value of at least 32
+characters. Generate one with
+`python -c "import secrets; print(secrets.token_urlsafe(48))"`. Do not reuse the
+database password or commit the generated secret.
+
+Create the first owner using `flask --app app create-owner`; the command prompts
+for account details and a password. Customers may self-register, but privileged
+roles cannot. Owners can create any role, while admins can create technician
+and customer accounts. The accepted role values are `owner`, `Admin`,
+`Technician`, and `Customer`. Passwords are hashed and never returned by the
+API.
+
+After login, send the returned token on protected routes as
+`Authorization: Bearer <access_token>`. Tokens expire after one hour. Health,
+login, and customer registration are public; all other API routes require a
+valid token. Owners/admins manage customer, service, and payment records and
+access business briefings/recovery reports. Technicians can access only their
+assigned tickets and associated equipment history. Customers can access only
+their own tickets, create tickets for themselves, and leave feedback on
+completed tickets. The receptionist endpoint is available to any authenticated
+role.
 
 By 
 Abihimanyu and Sathyaseelan
