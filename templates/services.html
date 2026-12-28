@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Services{% endblock %}
+{% block content %}
+<section class="page">
+  <header class="page__header">
+    <h1 class="page__title">Services</h1>
+  </header>
+  <div class="grid grid--2">
+    <div class="card">
+      <h2 class="card__title">Services list</h2>
+      <div class="table-wrap" id="servicesList"><p class="muted">Loading…</p></div>
+    </div>
+    <div class="card">
+      <h2 class="card__title">Add Service</h2>
+      <form id="serviceForm" novalidate>
+        <div class="form__group">
+          <label class="form__label">Name</label>
+          <input type="text" name="name" class="form__control" required placeholder="e.g. AC repair">
+        </div>
+        <div class="form__group">
+          <label class="form__label">Type</label>
+          <input type="text" name="type" class="form__control" required placeholder="e.g. Repair / Installation / AMC">
+        </div>
+        <div class="form__group form__actions">
+          <button type="submit" class="btn btn--primary btn--block">Add Service</button>
+        </div>
+      </form>
+      <div id="serviceError" class="notice notice--error" style="display:none"></div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+  async function loadServices() {
+    const res = await api('/api/services');
+    const wrap = document.getElementById('servicesList');
+    if (!res.ok) {
+      wrap.innerHTML = '<p class="notice notice--error">Could not load services.</p>';
+      return;
+    }
+    wrap.innerHTML =
+      '<table class="table"><thead><tr><th>#</th><th>Name</th><th>Type</th></tr></thead><tbody>' +
+      res.data
+        .map((s) => `<tr><td>#${s.id}</td><td>${escapeHtml(s.name)}</td><td>${escapeHtml(s.type)}</td></tr>`)
+        .join('') +
+      '</tbody></table>';
+  }
+
+  document.getElementById('serviceForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const error = document.getElementById('serviceError');
+    error.style.display = 'none';
+    const res = await api('/api/services', {
+      method: 'POST',
+      body: { name: form.name.value, type: form.type.value },
+    });
+    if (res.ok) {
+      showNotice('Service added.');
+      loadServices();
+      form.reset();
+    } else {
+      error.textContent = res.data.error || 'Failed to add service.';
+      error.style.display = '';
+    }
+  });
+
+  loadServices();
+</script>
+{% endblock %}

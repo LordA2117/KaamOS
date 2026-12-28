@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block title %}Job #{{ ticket_id }}{% endblock %}
+{% block content %}
+<section class="page">
+  <header class="page__header">
+    <h1 class="page__title">Job #{{ ticket_id }}</h1>
+    <a href="/tickets" class="btn btn--outline">Back to Jobs</a>
+  </header>
+  <div class="grid grid--2">
+    <div class="card" id="ticketView"><p class="muted">Loading job…</p></div>
+    <div class="card">
+      <h2 class="card__title">Update Job</h2>
+      <form id="updateForm" novalidate>
+        <div class="form__group">
+          <label class="form__label">Status</label>
+          <select name="status" class="form__control">
+            <option value="new">New</option>
+            <option value="Created">Created</option>
+            <option value="technician assigned">Technician assigned</option>
+            <option value="in progress">In progress</option>
+            <option value="estimate/approval">Estimate / approval</option>
+            <option value="completed">Completed</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+        </div>
+        <div class="form__group">
+          <label class="form__label">Technician (user ID)</label>
+          <input type="number" name="technician_id" class="form__control" placeholder="e.g. 3">
+        </div>
+        <div class="form__group">
+          <label class="form__label">Description</label>
+          <textarea name="description" class="form__control" rows="3"></textarea>
+        </div>
+        <div class="form__group">
+          <label class="form__label">Customer feedback (completed jobs only)</label>
+          <textarea name="customer_feedback" class="form__control" rows="3"></textarea>
+        </div>
+        <div class="form__group form__actions">
+          <button type="submit" class="btn btn--primary btn--block">Save changes</button>
+        </div>
+      </form>
+      <div id="updateError" class="notice notice--error" style="display:none"></div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+  const ticketId = {{ ticket_id }};
+
+  async function loadTicket() {
+    const res = await api('/api/tickets/' + ticketId);
+    const wrap = document.getElementById('ticketView');
+    if (!res.ok) {
+      wrap.innerHTML = '<p class="notice notice--error">Job not found.</p>';
+      return;
+    }
+    const t = res.data;
+    wrap.innerHTML =
+      '<table class="table table--plain">' +
+      '<tr><th>Customer</th><td>#' +
+      t.customer_id +
+      '</td></tr>' +
+      '<tr><th>Service</th><td>#' +
+      t.service_id +
+      '</td></tr>' +
+      '<tr><th>Status</th><td><span class="badge badge--' +
+      badgeClass(t.status) +
+      '">' +
+      escapeHtml(t.status || '—') +
+      '</span></td></tr>' +
+      '<tr><th>Technician</th><td>' +
+      escapeHtml(String(t.technician_id || '—')) +
+      '</td></tr>' +
+      '<tr><th>Equipment</th><td>' +
+      escapeHtml(String(t.equipment_id || '—')) +
+      '</td></tr>' +
+      '<tr><th>Payment</th><td>' +
+      escapeHtml(String(t.payment_id || '—')) +
+      '</td></tr>' +
+      '<tr><th>Starts</th><td>' +
+      formatDateTime(t.start_date_time) +
+      '</td></tr>' +
+      '<tr><th>Ends</th><td>' +
+      formatDateTime(t.end_date_time) +
+      '</td></tr>' +
+      (t.description ? '<tr><th>Description</th><td>' + escapeHtml(t.description) + '</td></tr>' : '') +
+      (t.customer_feedback
+        ? '<tr><th>Feedback</th><td>' + escapeHtml(t.customer_feedback) + '</td></tr>'
+        : '') +
+      '</table>';
+  }
+
+  document.getElementById('updateForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const error = document.getElementById('updateError');
+    error.style.display = 'none';
+    const body = {};
+    if (form.status.value) {
+      body.status = form.status.value;
+    }
+    if (form.technician_id.value) {
+      body.technician_id = parseInt(form.technician_id.value, 10);
+    }
+    if (form.description.value) {
+      body.description = form.description.value;
+    }
+    if (form.customer_feedback.value) {
+      body.customer_feedback = form.customer_feedback.value;
+    }
+    const res = await api('/api/tickets/' + ticketId, { method: 'PATCH', body });
+    if (res.ok) {
+      showNotice('Job updated.');
+      loadTicket();
+    } else {
+      error.textContent = res.data.error || 'Update failed.';
+      error.style.display = '';
+    }
+  });
+
+  function badgeClass(status) {
+    const s = (status || '').toLowerCase();
+    if (s === 'completed') {
+      return 'success';
+    }
+    if (s === 'in progress') {
+      return 'info';
+    }
+    if (s === 'technician assigned') {
+      return 'primary';
+    }
+    if (s === 'new' || s === 'created' || s === 'estimate/approval') {
+      return 'warning';
+    }
+    if (s === 'cancelled') {
+      return 'danger';
+    }
+    return 'muted';
+  }
+
+  loadTicket();
+</script>
+{% endblock %}

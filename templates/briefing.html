@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Briefing{% endblock %}
+{% block content %}
+<section class="page">
+  <header class="page__header">
+    <h1 class="page__title">Business Briefing</h1>
+    <p class="page__subtitle">Daily spoken summary for the business owner.</p>
+  </header>
+  <div class="card">
+    <form id="briefingForm" novalidate>
+      <div class="form__group">
+        <label class="form__label">Date</label>
+        <input type="date" name="date" class="form__control">
+      </div>
+      <div class="form__group">
+        <label class="form__label">Language</label>
+        <input type="text" name="language_code" class="form__control" value="hi-IN">
+      </div>
+      <div class="form__group form__actions">
+        <button type="submit" class="btn btn--primary btn--block">Generate briefing</button>
+      </div>
+    </form>
+    <div id="briefingBox" style="margin-top:16px"></div>
+    <div id="briefingError" class="notice notice--error" style="display:none"></div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+  document.getElementById('briefingForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const error = document.getElementById('briefingError');
+    const box = document.getElementById('briefingBox');
+    error.style.display = 'none';
+    const qs = new URLSearchParams();
+    if (form.date.value) {
+      qs.set('date', form.date.value);
+    }
+    qs.set('language_code', form.language_code.value || 'hi-IN');
+    const res = await api('/api/briefing?' + qs.toString());
+    if (res.ok) {
+      box.innerHTML =
+        '<div class="card"><h3 class="card__title">Briefing for ' +
+        escapeHtml(res.data.date) +
+        '</h3><p class="briefing-text">' +
+        escapeHtml(res.data.summary) +
+        '</p></div>';
+    } else {
+      error.textContent = res.data.error || 'Failed to generate briefing.';
+      error.style.display = '';
+    }
+  });
+</script>
+{% endblock %}

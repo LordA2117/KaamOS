@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Recovery{% endblock %}
+{% block content %}
+<section class="page">
+  <header class="page__header">
+    <h1 class="page__title">Job Recovery</h1>
+    <p class="page__subtitle">Stalled jobs, pending approvals, delayed work and missed payments.</p>
+  </header>
+  <div class="card">
+    <div class="table-wrap" id="recoveryList"><p class="muted">Loading…</p></div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+  async function loadRecovery() {
+    const res = await api('/api/recovery');
+    const wrap = document.getElementById('recoveryList');
+    if (!res.ok) {
+      wrap.innerHTML = '<p class="notice notice--error">Could not load recovery report.</p>';
+      return;
+    }
+    const items = res.data;
+    if (!items.length) {
+      wrap.innerHTML = '<p class="muted">No flagged items. Everything looks under control.</p>';
+      return;
+    }
+    wrap.innerHTML =
+      '<table class="table"><thead><tr><th>Kind</th><th>Ticket</th><th>Customer</th><th>Severity</th><th>Reason</th><th>Suggested action</th></tr></thead><tbody>' +
+      items
+        .map(
+          (i) =>
+            `<tr><td>${escapeHtml(i.kind || '')}</td><td>${escapeHtml(String(i.ticket_id || '—'))}</td><td>${escapeHtml(String(
+              i.customer_id || '—'
+            ))}</td><td><span class="badge badge--${sevClass(i.severity)}">${escapeHtml(
+              i.severity || ''
+            )}</span></td><td>${escapeHtml(i.reason || '')}</td><td>${escapeHtml(i.suggested_action || '')}</td></tr>`
+        )
+        .join('') +
+      '</tbody></table>';
+  }
+
+  function sevClass(severity) {
+    return (severity || '').toLowerCase() === 'high' ? 'danger' : 'warning';
+  }
+
+  loadRecovery();
+</script>
+{% endblock %}

@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Customers{% endblock %}
+{% block content %}
+<section class="page">
+  <header class="page__header">
+    <h1 class="page__title">Customers</h1>
+  </header>
+  <div class="grid grid--2">
+    <div class="card">
+      <h2 class="card__title">Customer list</h2>
+      <div class="table-wrap" id="customersList"><p class="muted">Loading…</p></div>
+    </div>
+    <div class="card">
+      <h2 class="card__title">Add Customer</h2>
+      <form id="customerForm" novalidate>
+        <div class="form__group">
+          <label class="form__label">Name</label>
+          <input type="text" name="name" class="form__control" required>
+        </div>
+        <div class="form__group">
+          <label class="form__label">Phone</label>
+          <input type="tel" name="phone" class="form__control" required>
+        </div>
+        <div class="form__group">
+          <label class="form__label">Email</label>
+          <input type="email" name="email" class="form__control">
+        </div>
+        <div class="form__group form__actions">
+          <button type="submit" class="btn btn--primary btn--block">Add Customer</button>
+        </div>
+      </form>
+      <div id="customerError" class="notice notice--error" style="display:none"></div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+  async function loadCustomers() {
+    const res = await api('/api/customers');
+    const wrap = document.getElementById('customersList');
+    if (!res.ok) {
+      wrap.innerHTML = '<p class="notice notice--error">Could not load customers.</p>';
+      return;
+    }
+    wrap.innerHTML =
+      '<table class="table"><thead><tr><th>#</th><th>Name</th><th>Phone</th><th>Email</th></tr></thead><tbody>' +
+      res.data
+        .map(
+          (c) =>
+            `<tr><td>#${c.id}</td><td>${escapeHtml(c.name)}</td><td>${escapeHtml(c.phone)}</td><td>${escapeHtml(
+              c.email || '—'
+            )}</td></tr>`
+        )
+        .join('') +
+      '</tbody></table>';
+  }
+
+  document.getElementById('customerForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const error = document.getElementById('customerError');
+    error.style.display = 'none';
+    const res = await api('/api/customers', {
+      method: 'POST',
+      body: { name: form.name.value, phone: form.phone.value, email: form.email.value || null },
+    });
+    if (res.ok) {
+      showNotice('Customer added.');
+      loadCustomers();
+      form.reset();
+    } else {
+      error.textContent = res.data.error || 'Failed to add customer.';
+      error.style.display = '';
+    }
+  });
+
+  loadCustomers();
+</script>
+{% endblock %}

@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Voice{% endblock %}
+{% block content %}
+<section class="page">
+  <header class="page__header">
+    <h1 class="page__title">Voice tools</h1>
+    <p class="page__subtitle">Transcribe audio and convert text to speech.</p>
+  </header>
+  <div class="grid grid--2">
+    <div class="card">
+      <h2 class="card__title">Transcribe audio</h2>
+      <form id="transcribeForm" novalidate>
+        <div class="form__group">
+          <label class="form__label">Audio file</label>
+          <input type="file" name="audio" accept="audio/*" class="form__control" required>
+        </div>
+        <div class="form__group">
+          <label class="form__label">Language</label>
+          <input type="text" name="language_code" class="form__control" value="hi-IN">
+        </div>
+        <div class="form__group">
+          <label class="form__label">Mode</label>
+          <select name="mode" class="form__control">
+            <option value="codemix">Code-mix</option>
+            <option value="transcribe">Transcribe</option>
+            <option value="translate">Translate</option>
+            <option value="verbatim">Verbatim</option>
+            <option value="translit">Transliterate</option>
+          </select>
+        </div>
+        <div class="form__group form__actions">
+          <button type="submit" class="btn btn--primary btn--block">Transcribe</button>
+        </div>
+      </form>
+      <div id="transcribeResult" style="margin-top:12px"></div>
+      <div id="transcribeError" class="notice notice--error" style="display:none"></div>
+    </div>
+    <div class="card">
+      <h2 class="card__title">Text to speech</h2>
+      <form id="speakForm" novalidate>
+        <div class="form__group">
+          <label class="form__label">Text</label>
+          <textarea name="text" class="form__control" rows="4" required placeholder="Enter text to speak…"></textarea>
+        </div>
+        <div class="form__group">
+          <label class="form__label">Language</label>
+          <input type="text" name="language_code" class="form__control" value="hi-IN">
+        </div>
+        <div class="form__group form__actions">
+          <button type="submit" class="btn btn--primary btn--block">Speak</button>
+        </div>
+      </form>
+      <div id="speakResult" style="margin-top:12px"></div>
+      <div id="speakError" class="notice notice--error" style="display:none"></div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+  document.getElementById('transcribeForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const error = document.getElementById('transcribeError');
+    const result = document.getElementById('transcribeResult');
+    error.style.display = 'none';
+    const fd = new FormData();
+    fd.append('audio', form.audio.files[0]);
+    fd.append('language_code', form.language_code.value || 'hi-IN');
+    fd.append('mode', form.mode.value || 'codemix');
+    const res = await api('/api/voice/transcribe', { method: 'POST', body: fd });
+    if (res.ok) {
+      const d = res.data;
+      result.innerHTML =
+        '<div class="card"><p><strong>Transcript:</strong> ' +
+        escapeHtml(d.transcript || d.text || '') +
+        '</p><p class="muted">Language: ' +
+        escapeHtml(d.language_code || '') +
+        ' · Mode: ' +
+        escapeHtml(d.mode || '') +
+        '</p></div>';
+    } else {
+      error.textContent = res.data.error || 'Transcription failed.';
+      error.style.display = '';
+    }
+  });
+
+  document.getElementById('speakForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const error = document.getElementById('speakError');
+    const result = document.getElementById('speakResult');
+    error.style.display = 'none';
+    const res = await api('/api/voice/speak', {
+      method: 'POST',
+      body: { text: form.text.value, language_code: form.language_code.value || 'hi-IN' },
+    });
+    if (res.ok) {
+      const audio = (res.data.audios || [])[0];
+      result.innerHTML = audio
+        ? '<div class="card"><audio controls src="data:audio/wav;base64,' +
+          audio +
+          '"></audio><p class="muted">' +
+          escapeHtml(res.data.language_code || '') +
+          '</p></div>'
+        : '<p class="muted">No audio returned.</p>';
+    } else {
+      error.textContent = res.data.error || 'Speech failed.';
+      error.style.display = '';
+    }
+  });
+</script>
+{% endblock %}

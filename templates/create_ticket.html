@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Book a Job{% endblock %}
+{% block content %}
+<section class="page page--narrow">
+  <div class="card">
+    <h1 class="card__title">Book a Job</h1>
+    <form id="ticketForm" novalidate>
+      <div class="form__group">
+        <label class="form__label">Customer</label>
+        <select name="customer_id" class="form__control" id="customerSelect" required>
+          <option value="">Loading customers…</option>
+        </select>
+        <p class="form__help">Customers are users with the Customer role.</p>
+      </div>
+      <div class="form__group">
+        <label class="form__label">Service</label>
+        <select name="service_id" class="form__control" id="serviceSelect" required>
+          <option value="">Loading services…</option>
+        </select>
+      </div>
+      <div class="form__group">
+        <label class="form__label">Start date &amp; time</label>
+        <input type="datetime-local" name="start_date_time" class="form__control">
+      </div>
+      <div class="form__group">
+        <label class="form__label">Description</label>
+        <textarea name="description" class="form__control" rows="3" placeholder="What does the customer need?"></textarea>
+      </div>
+      <div class="form__group">
+        <label class="form__label">Status</label>
+        <select name="status" class="form__control">
+          <option value="new">New</option>
+          <option value="Created">Created</option>
+        </select>
+      </div>
+      <div class="form__group form__actions">
+        <button type="submit" class="btn btn--primary btn--block">Create Job</button>
+      </div>
+    </form>
+    <div id="ticketError" class="notice notice--error" style="display:none"></div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+  async function loadOptions() {
+    const [usersRes, servicesRes] = await Promise.all([api('/api/users'), api('/api/services')]);
+    const customerSelect = document.getElementById('customerSelect');
+    const serviceSelect = document.getElementById('serviceSelect');
+    if (usersRes.ok) {
+      customerSelect.innerHTML =
+        usersRes.data
+          .filter((u) => u.role === 'Customer')
+          .map((u) => `<option value="${u.id}">${escapeHtml(u.name)} (${escapeHtml(u.email)})</option>`)
+          .join('') || '<option value="">No customers found</option>';
+    }
+    if (servicesRes.ok) {
+      serviceSelect.innerHTML =
+        servicesRes.data
+          .map((s) => `<option value="${s.id}">${escapeHtml(s.name)} — ${escapeHtml(s.type)}</option>`)
+          .join('') || '<option value="">No services found</option>';
+    }
+  }
+
+  document.getElementById('ticketForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const error = document.getElementById('ticketError');
+    error.style.display = 'none';
+    const body = {
+      customer_id: parseInt(form.customer_id.value, 10),
+      service_id: parseInt(form.service_id.value, 10),
+      description: form.description.value || null,
+      status: form.status.value || 'new',
+    };
+    if (form.start_date_time.value) {
+      body.start_date_time = form.start_date_time.value;
+    }
+    const res = await api('/api/tickets', { method: 'POST', body });
+    if (res.ok) {
+      location.href = '/tickets/' + res.data.id;
+    } else {
+      error.textContent = res.data.error || 'Failed to create job.';
+      error.style.display = '';
+    }
+  });
+
+  loadOptions();
+</script>
+{% endblock %}

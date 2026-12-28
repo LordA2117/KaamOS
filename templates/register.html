@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Create account{% endblock %}
+{% block content %}
+<section class="page page--narrow">
+  <div class="card">
+    <h1 class="card__title">Create an account</h1>
+    <p class="page__subtitle">Customer accounts can be created here. Staff accounts are created by the business owner.</p>
+    <form id="registerForm" novalidate>
+      <div class="form__group">
+        <label class="form__label">Full name</label>
+        <input type="text" name="name" class="form__control" required>
+      </div>
+      <div class="form__group">
+        <label class="form__label">Email</label>
+        <input type="email" name="email" class="form__control" required>
+      </div>
+      <div class="form__group">
+        <label class="form__label">Phone</label>
+        <input type="tel" name="phone" class="form__control" required>
+      </div>
+      <div class="form__group">
+        <label class="form__label">Password (12+ characters)</label>
+        <input type="password" name="password" class="form__control" required>
+      </div>
+      <div class="form__group form__actions">
+        <button type="submit" class="btn btn--primary btn--block">Create account</button>
+      </div>
+    </form>
+    <div id="registerError" class="notice notice--error" style="display:none"></div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+  document.getElementById('registerForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const error = document.getElementById('registerError');
+    error.style.display = 'none';
+    const res = await api('/api/auth/register', {
+      method: 'POST',
+      body: {
+        name: form.name.value,
+        email: form.email.value,
+        phone: form.phone.value,
+        password: form.password.value,
+      },
+    });
+    if (res.ok) {
+      localStorage.setItem('kaamos_token', res.data.access_token);
+      location.href = '/';
+    } else {
+      error.textContent = res.data.error || 'Registration failed.';
+      error.style.display = '';
+    }
+  });
+</script>
+{% endblock %}

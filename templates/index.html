@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<section class="page">
+  <header class="page__header">
+    <h1 class="page__title">Dashboard</h1>
+    <p class="page__subtitle">Your service business at a glance.</p>
+  </header>
+
+  <div id="auth-prompt" class="card card--notice">
+    <p>Log in to see your dashboard stats and manage jobs.</p>
+    <div class="card__actions">
+      <a href="/login" class="btn">Log in</a>
+      <a href="/register" class="btn btn--outline">Create an account</a>
+    </div>
+  </div>
+
+  <div id="dashboard-app" style="display:none">
+    <div class="stats-grid">
+      <div class="stat-card">
+        <span class="stat__value" id="statTickets">–</span>
+        <span class="stat__label">Jobs</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat__value" id="statPending">–</span>
+        <span class="stat__label">Pending payments</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat__value" id="statCompleted">–</span>
+        <span class="stat__label">Completed jobs</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat__value" id="statOverdue">–</span>
+        <span class="stat__label">Overdue payments</span>
+      </div>
+    </div>
+
+    <div class="grid grid--2">
+      <div class="card">
+        <h2 class="card__title">Recent Jobs</h2>
+        <div class="table-wrap" id="recentTickets"></div>
+      </div>
+      <div class="card">
+        <h2 class="card__title">Quick actions</h2>
+        <div class="quick-actions">
+          <a href="/tickets/new" class="quick-action">📅 Book a Job</a>
+          <a href="/tickets" class="quick-action">📋 View All Jobs</a>
+          <a href="/receptionist" class="quick-action">💬 AI Receptionist</a>
+          <a href="/voice" class="quick-action">🎤 Voice Tools</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+  async function loadDashboard() {
+    const token = localStorage.getItem('kaamos_token');
+    const prompt = document.getElementById('auth-prompt');
+    const app = document.getElementById('dashboard-app');
+    if (!token) {
+      prompt.style.display = '';
+      app.style.display = 'none';
+      return;
+    }
+    const [ticketsRes, paymentsRes] = await Promise.all([
+      api('/api/tickets'),
+      api('/api/payments'),
+    ]);
+    const tickets = ticketsRes.ok ? ticketsRes.data : [];
+    const payments = paymentsRes.ok ? paymentsRes.data : [];
+
+    document.getElementById('statTickets').textContent = tickets.length;
+    document.getElementById('statPending').textContent = payments.filter(
+      (p) => (p.status || '').toLowerCase() !== 'paid'
+    ).length;
+    document.getElementById('statCompleted').textContent = tickets.filter(
+      (t) => (t.status || '').toLowerCase() === 'completed'
+    ).length;
+    document.getElementById('statOverdue').textContent = payments.filter(
+      (p) => {
+        const s = (p.status || '').toLowerCase();
+        return s !== 'paid' && s !== 'completed';
+      }
+    ).length;
+
+    const wrap = document.getElementById('recentTickets');
+    wrap.innerHTML =
+      '<table class="table"><thead><tr><th>Job</th><th>Description</th><th>Status</th><th>Starts</th></tr></thead><tbody>' +
+      tickets
+        .slice(0, 5)
+        .map(
+          (t) =>
+            `<tr><td>#${t.id}</td><td>${escapeHtml(t.description || '—')}</td><td><span class="badge badge--${badgeClass(
+              t.status
+            )}">${escapeHtml(t.status || '—')}</span></td><td>${formatDateTime(
+              t.start_date_time
+            )}</td></tr>`
+        )
+        .join('') +
+      '</tbody></table>';
+    prompt.style.display = 'none';
+    app.style.display = '';
+  }
+
+  function badgeClass(status) {
+    const s = (status || '').toLowerCase();
+    if (s === 'completed') {
+      return 'success';
+    }
+    if (s === 'in progress') {
+      return 'info';
+    }
+    if (s === 'technician assigned') {
+      return 'primary';
+    }
+    if (s === 'new' || s === 'created' || s === 'estimate/approval') {
+      return 'warning';
+    }
+    if (s === 'cancelled') {
+      return 'danger';
+    }
+    return 'muted';
+  }
+
+  loadDashboard();
+</script>
+{% endblock %}

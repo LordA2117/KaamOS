@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Receptionist{% endblock %}
+{% block content %}
+<section class="page">
+  <header class="page__header">
+    <h1 class="page__title">AI Receptionist</h1>
+    <p class="page__subtitle">Draft a localized reply to a customer inquiry.</p>
+  </header>
+  <div class="card">
+    <form id="receptionistForm" novalidate>
+      <div class="form__group">
+        <label class="form__label">Customer message</label>
+        <textarea name="message" class="form__control" rows="4" required placeholder="“Is AC service available tomorrow morning?”"></textarea>
+      </div>
+      <div class="form__group">
+        <label class="form__label">Language</label>
+        <input type="text" name="language_code" class="form__control" value="hi-IN">
+      </div>
+      <div class="form__group form__actions">
+        <button type="submit" class="btn btn--primary btn--block">Draft reply</button>
+      </div>
+    </form>
+    <div id="replyBox" style="margin-top:16px"></div>
+    <div id="receptionistError" class="notice notice--error" style="display:none"></div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+  document.getElementById('receptionistForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const error = document.getElementById('receptionistError');
+    const box = document.getElementById('replyBox');
+    error.style.display = 'none';
+    const res = await api('/api/receptionist/respond', {
+      method: 'POST',
+      body: { message: form.message.value, language_code: form.language_code.value || 'hi-IN' },
+    });
+    if (res.ok) {
+      box.innerHTML =
+        '<div class="card"><h3 class="card__title">Reply</h3><p class="reply-text">' +
+        escapeHtml(res.data.reply) +
+        '</p><p class="muted">Language: ' +
+        escapeHtml(res.data.language_code || '') +
+        '</p></div>';
+    } else {
+      error.textContent = res.data.error || 'Failed to draft reply.';
+      error.style.display = '';
+    }
+  });
+</script>
+{% endblock %}

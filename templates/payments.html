@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}Payments{% endblock %}
+{% block content %}
+<section class="page">
+  <header class="page__header">
+    <h1 class="page__title">Payments</h1>
+  </header>
+  <div class="grid grid--2">
+    <div class="card">
+      <h2 class="card__title">Payments</h2>
+      <div class="table-wrap" id="paymentsList"><p class="muted">Loading…</p></div>
+    </div>
+    <div class="card">
+      <h2 class="card__title">Record Payment</h2>
+      <form id="paymentForm" novalidate>
+        <div class="form__group">
+          <label class="form__label">Customer</label>
+          <input type="number" name="customer_id" class="form__control" placeholder="Customer ID" required>
+        </div>
+        <div class="form__group">
+          <label class="form__label">Ticket</label>
+          <input type="number" name="ticket_id" class="form__control" placeholder="Ticket ID" required>
+        </div>
+        <div class="form__group">
+          <label class="form__label">Due date</label>
+          <input type="date" name="due_date" class="form__control" required>
+        </div>
+        <div class="form__group">
+          <label class="form__label">Amount (₹)</label>
+          <input type="number" name="amount" step="0.01" min="0" class="form__control" required>
+        </div>
+        <div class="form__group">
+          <label class="form__label">Method</label>
+          <input type="text" name="method" class="form__control" placeholder="UPI / Cash / Card" required>
+        </div>
+        <div class="form__group">
+          <label class="form__label">Status</label>
+          <select name="status" class="form__control">
+            <option value="pending">Pending</option>
+            <option value="paid">Paid</option>
+            <option value="completed">Completed</option>
+          </select>
+        </div>
+        <div class="form__group form__actions">
+          <button type="submit" class="btn btn--primary btn--block">Record Payment</button>
+        </div>
+      </form>
+      <div id="paymentError" class="notice notice--error" style="display:none"></div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+  async function loadPayments() {
+    const res = await api('/api/payments');
+    const wrap = document.getElementById('paymentsList');
+    if (!res.ok) {
+      wrap.innerHTML = '<p class="notice notice--error">Could not load payments.</p>';
+      return;
+    }
+    wrap.innerHTML =
+      '<table class="table"><thead><tr><th>#</th><th>Customer</th><th>Ticket</th><th>Due</th><th>Method</th><th>Status</th><th>Amount</th><th></th></tr></thead><tbody>' +
+      res.data
+        .map(
+          (p) =>
+            `<tr><td>#${p.id}</td><td>#${p.customer_id}</td><td>#${p.ticket_id}</td><td>${formatDate(
+              p.due_date
+            )}</td><td>${escapeHtml(p.method)}</td><td><span class="badge badge--${payClass(
+              p.status
+            )}">${escapeHtml(p.status)}</span></td><td>₹${Number(p.amount || 0).toFixed(2)}</td><td><button class="btn btn--small btn--outline" onclick="followUp(${p.id})">Follow-up</button></td></tr>`
+        )
+        .join('') +
+      '</tbody></table>';
+  }
+
+  document.getElementById('paymentForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const error = document.getElementById('paymentError');
+    error.style.display = 'none';
+    const res = await api('/api/payments', {
+      method: 'POST',
+      body: {
+        customer_id: parseInt(form.customer_id.value, 10),
+        ticket_id: parseInt(form.ticket_id.value, 10),
+        due_date: form.due_date.value,
+        amount: parseFloat(form.amount.value),
+        method: form.method.value,
+        status: form.status.value,
+      },
+    });
+    if (res.ok) {
+      showNotice('Payment recorded.');
+      loadPayments();
+      form.reset();
+    } else {
+      error.textContent = res.data.error || 'Failed to record payment.';
+      error.style.display = '';
+    }
+  });
+
+  window.followUp = async (paymentId) => {
+    const lang = prompt('Language code (e.g. hi-IN, en-IN, kn-IN, ta-IN):', 'hi-IN');
+    if (!lang) {
+      return;
+    }
+    const res = await api('/api/payments/' + paymentId + '/follow-up', {
+      method: 'POST',
+      body: { language_code: lang },
+    });
+    if (res.ok) {
+      alert(res.data.message || 'Follow-up drafted.');
+    } else {
+      alert(res.data.error || 'Follow-up failed.');
+    }
+  };
+
+  function payClass(status) {
+    const s = (status || '').toLowerCase();
+    return s === 'paid' || s === 'completed' ? 'success' : 'danger';
+  }
+
+  loadPayments();
+</script>
+{% endblock %}

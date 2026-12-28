@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Jobs{% endblock %}
+{% block content %}
+<section class="page">
+  <header class="page__header">
+    <h1 class="page__title">Jobs</h1>
+    <a href="/tickets/new" class="btn btn--primary">Book a Job</a>
+  </header>
+  <div class="card">
+    <div class="table-wrap" id="ticketsList"><p class="muted">Loading jobs…</p></div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+  async function loadTickets() {
+    const res = await api('/api/tickets');
+    const wrap = document.getElementById('ticketsList');
+    if (!res.ok) {
+      wrap.innerHTML = '<p class="notice notice--error">Could not load jobs.</p>';
+      return;
+    }
+    const tickets = res.data;
+    if (!tickets.length) {
+      wrap.innerHTML = '<p class="muted">No jobs yet. <a href="/tickets/new">Book your first job</a>.</p>';
+      return;
+    }
+    wrap.innerHTML =
+      '<table class="table"><thead><tr><th>#</th><th>Customer</th><th>Service</th><th>Status</th><th>Technician</th><th>Starts</th><th></th></tr></thead><tbody>' +
+      tickets
+        .map(
+          (t) =>
+            `<tr><td>#${t.id}</td><td>#${t.customer_id}</td><td>${escapeHtml(t.description || '—')}</td><td><span class="badge badge--${badgeClass(
+              t.status
+            )}">${escapeHtml(t.status || '—')}</span></td><td>${escapeHtml(String(t.technician_id || '—'))}</td><td>${formatDateTime(
+              t.start_date_time
+            )}</td><td><a href="/tickets/${t.id}" class="btn btn--small btn--outline">View</a></td></tr>`
+        )
+        .join('') +
+      '</tbody></table>';
+  }
+
+  function badgeClass(status) {
+    const s = (status || '').toLowerCase();
+    if (s === 'completed') {
+      return 'success';
+    }
+    if (s === 'in progress') {
+      return 'info';
+    }
+    if (s === 'technician assigned') {
+      return 'primary';
+    }
+    if (s === 'new' || s === 'created' || s === 'estimate/approval') {
+      return 'warning';
+    }
+    if (s === 'cancelled') {
+      return 'danger';
+    }
+    return 'muted';
+  }
+
+  loadTickets();
+</script>
+{% endblock %}

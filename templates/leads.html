@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Lead Manager{% endblock %}
+{% block content %}
+<section class="page">
+  <header class="page__header">
+    <h1 class="page__title">Lead Manager</h1>
+    <p class="page__subtitle">Extract structured job details from a customer call transcript.</p>
+  </header>
+  <div class="grid grid--2">
+    <div class="card">
+      <h2 class="card__title">Extract lead</h2>
+      <form id="leadForm" novalidate>
+        <div class="form__group">
+          <label class="form__label">Transcript</label>
+          <textarea name="transcript" class="form__control" rows="6" required placeholder="E.g. “Anna, tomorrow morning AC service available? My AC isn’t cooling.”"></textarea>
+        </div>
+        <div class="form__group">
+          <label class="form__label">Language</label>
+          <input type="text" name="language_code" class="form__control" value="hi-IN">
+        </div>
+        <div class="form__group form__actions">
+          <button type="submit" class="btn btn--primary btn--block">Extract</button>
+        </div>
+      </form>
+      <div id="leadError" class="notice notice--error" style="display:none"></div>
+    </div>
+    <div class="card" id="leadResult">
+      <h2 class="card__title">Extracted details</h2>
+      <p class="muted">Extracted fields appear here.</p>
+    </div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+  document.getElementById('leadForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const error = document.getElementById('leadError');
+    const result = document.getElementById('leadResult');
+    error.style.display = 'none';
+    const res = await api('/api/leads/extract', {
+      method: 'POST',
+      body: { transcript: form.transcript.value, language_code: form.language_code.value || 'hi-IN' },
+    });
+    if (res.ok) {
+      const f = res.data;
+      result.innerHTML =
+        '<h2 class="card__title">Extracted details</h2>' +
+        '<table class="table table--plain">' +
+        '<tr><th>Customer</th><td>' +
+        escapeHtml(f.customer_name || '—') +
+        '</td></tr>' +
+        '<tr><th>Phone</th><td>' +
+        escapeHtml(f.phone || '—') +
+        '</td></tr>' +
+        '<tr><th>Service required</th><td>' +
+        escapeHtml(f.service_required || '—') +
+        '</td></tr>' +
+        '<tr><th>Locality</th><td>' +
+        escapeHtml(f.locality || '—') +
+        '</td></tr>' +
+        '<tr><th>Preferred time</th><td>' +
+        escapeHtml(f.preferred_time || '—') +
+        '</td></tr>' +
+        '<tr><th>Contact details</th><td>' +
+        escapeHtml(f.contact_details || '—') +
+        '</td></tr>' +
+        '<tr><th>Issue</th><td>' +
+        escapeHtml(f.issue_description || '—') +
+        '</td></tr>' +
+        '<tr><th>Suggested status</th><td>' +
+        escapeHtml(f.suggested_status || '—') +
+        '</td></tr>' +
+        '</table>' +
+        '<div class="form__group form__actions" style="margin-top:12px">' +
+        '<a href="/tickets/new" class="btn btn--primary btn--block">Create job from this lead</a>' +
+        '</div>';
+    } else {
+      error.textContent = res.data.error || 'Extraction failed.';
+      error.style.display = '';
+    }
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Log in{% endblock %}
+{% block content %}
+<section class="page page--narrow">
+  <div class="card">
+    <h1 class="card__title">Log in</h1>
+    <form id="loginForm" novalidate>
+      <div class="form__group">
+        <label class="form__label">Email</label>
+        <input type="email" name="email" class="form__control" required placeholder="you@example.com">
+      </div>
+      <div class="form__group">
+        <label class="form__label">Password</label>
+        <input type="password" name="password" class="form__control" required placeholder="••••••••">
+      </div>
+      <div class="form__group form__actions">
+        <button type="submit" class="btn btn--primary btn--block">Log in</button>
+      </div>
+    </form>
+    <p class="form__footer">New to KaamOS? <a href="/register">Create an account</a></p>
+    <div id="loginError" class="notice notice--error" style="display:none"></div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+  document.getElementById('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const error = document.getElementById('loginError');
+    error.style.display = 'none';
+    const res = await api('/api/auth/login', {
+      method: 'POST',
+      body: { email: form.email.value, password: form.password.value },
+    });
+    if (res.ok) {
+      localStorage.setItem('kaamos_token', res.data.access_token);
+      location.href = '/';
+    } else {
+      error.textContent = res.data.error || 'Login failed.';
+      error.style.display = '';
+    }
+  });
+</script>
+{% endblock %}

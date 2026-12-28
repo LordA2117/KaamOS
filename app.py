@@ -221,6 +221,72 @@ def index():
     return render_template("index.html")
 
 
+# Frontend routes (server-rendered Jinja2 templates that consume the JSON API).
+@app.get("/login")
+def login_page():
+    return render_template("login.html")
+
+
+@app.get("/register")
+def register_page():
+    return render_template("register.html")
+
+
+@app.get("/tickets")
+def tickets_page():
+    return render_template("tickets.html")
+
+
+@app.get("/tickets/new")
+def new_ticket_page():
+    return render_template("create_ticket.html")
+
+
+@app.get("/tickets/<int:ticket_id>")
+def ticket_page(ticket_id):
+    return render_template("ticket_detail.html", ticket_id=ticket_id)
+
+
+@app.get("/services")
+def services_page():
+    return render_template("services.html")
+
+
+@app.get("/customers")
+def customers_page():
+    return render_template("customers.html")
+
+
+@app.get("/payments")
+def payments_page():
+    return render_template("payments.html")
+
+
+@app.get("/voice")
+def voice_page():
+    return render_template("voice.html")
+
+
+@app.get("/leads")
+def leads_page():
+    return render_template("leads.html")
+
+
+@app.get("/receptionist")
+def receptionist_page():
+    return render_template("receptionist.html")
+
+
+@app.get("/briefing")
+def briefing_page():
+    return render_template("briefing.html")
+
+
+@app.get("/recovery")
+def recovery_page():
+    return render_template("recovery.html")
+
+
 @app.get("/api/health")
 def health():
     return jsonify({"status": "ok"})
