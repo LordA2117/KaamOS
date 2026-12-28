@@ -1,18 +1,23 @@
 import math
 import os
+import secrets
+import uuid
 from datetime import date, datetime, time, timedelta
 from functools import wraps
 
 import click
-from flask import Flask, g, jsonify, render_template, request
+from flask import Flask, g, jsonify, redirect, render_template, request, send_file
 from flask_jwt_extended import (
     JWTManager,
     create_access_token,
     get_jwt_identity,
     jwt_required,
+    verify_jwt_in_request,
 )
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from werkzeug.exceptions import BadRequest
+from werkzeug.utils import secure_filename
 from dotenv import load_dotenv
 
 from models import (
@@ -57,6 +62,71 @@ jwt = JWTManager(app)
 
 STAFF_ROLES = (UserRole.OWNER, UserRole.ADMIN)
 ALL_ROLES = tuple(UserRole)
+
+# ---------------------------------------------------------------------------
+# Voice recording upload storage (short-lived server-side cache)
+# ---------------------------------------------------------------------------
+UPLOAD_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "instance", "voice_uploads")
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+UPLOAD_TTL = timedelta(minutes=5)
+
+_uploads_lock = __import__("threading").Lock()
+_uploads: dict[str, dict] = {}  # file_id -> {"path", "saved_at", "expires_at"}
+
+
+def _cleanup_expired_uploads():
+    """Remove uploads whose TTL has passed."""
+    now = datetime.utcnow()
+    with _uploads_lock:
+        expired = [fid for fid, meta in _uploads.items() if now > meta["expires_at"]]
+        for fid in expired:
+            meta = _uploads.pop(fid, None)
+            if meta:
+                try:
+                    if os.path.exists(meta["path"]):
+                        os.remove(meta["path"])
+                except OSError:
+                    pass
+
+
+def _save_upload(audio) -> str:
+    """Save an uploaded audio file to disk and return its file_id."""
+    _cleanup_expired_uploads()
+    file_id = str(uuid.uuid4())
+    ext = os.path.splitext(secure_filename(audio.filename) or "recording.webm")[1] or ".webm"
+    stored_name = f"{file_id}{ext}"
+    path = os.path.join(UPLOAD_FOLDER, stored_name)
+    audio.save(path)
+    now = datetime.utcnow()
+    with _uploads_lock:
+        _uploads[file_id] = {
+            "path": path,
+            "saved_at": now,
+            "expires_at": now + UPLOAD_TTL,
+        }
+    return file_id
+
+
+def _get_upload(file_id: str):
+    """Return the on-disk path for a file_id, or None if missing/expired."""
+    _cleanup_expired_uploads()
+    with _uploads_lock:
+        meta = _uploads.get(file_id)
+    if meta is None or datetime.utcnow() > meta["expires_at"]:
+        return None
+    return meta["path"]
+
+
+def _delete_upload(file_id: str) -> None:
+    """Delete an upload from disk and the tracking map."""
+    with _uploads_lock:
+        meta = _uploads.pop(file_id, None)
+    if meta:
+        try:
+            if os.path.exists(meta["path"]):
+                os.remove(meta["path"])
+        except OSError:
+            pass
 
 
 def _json_body():
@@ -158,6 +228,58 @@ def _request_user():
         return None
 
 
+def _find_or_create_customer(phone, name, email=None):
+    """Find a customer user by phone, creating one from the lead when absent."""
+    phone = (phone or "").strip()
+    user = User.query.filter_by(phone=phone).first()
+    if user is not None:
+        return user
+    email = (email or f"{phone}@kaamos.local").strip().lower()
+    base_email = email
+    counter = 1
+    while User.query.filter_by(email=email).first() is not None:
+        email = f"{base_email.split('@')[0]}+{counter}@kaamos.local"
+        counter += 1
+    user = User(
+        name=(name or "Customer").strip() or "Customer",
+        email=email,
+        phone=phone,
+        role=UserRole.CUSTOMER,
+    )
+    user.set_password(secrets.token_urlsafe(24))
+    db.session.add(user)
+    db.session.flush()
+    return user
+
+
+def _find_or_create_service(name, service_type="General"):
+    """Find a service by name (case-insensitive), creating one when absent."""
+    name = (name or "Service").strip()
+    service = Service.query.filter(func.lower(Service.name) == name.lower()).first()
+    if service is not None:
+        return service
+    service = Service(name=name, type=(service_type or "General").strip())
+    db.session.add(service)
+    db.session.flush()
+    return service
+
+
+def _parse_preferred_time(value):
+    """Parse a customer's preferred time into a datetime, defaulting to now."""
+    if not value:
+        return None
+    value = str(value).strip()
+    for candidate in (value, value.replace("Z", "+00:00")):
+        try:
+            return datetime.fromisoformat(candidate)
+        except ValueError:
+            pass
+    try:
+        return datetime.combine(date.today(), time.fromisoformat(value))
+    except ValueError:
+        return None
+
+
 def roles_required(*allowed_roles):
     def decorator(view):
         @wraps(view)
@@ -249,6 +371,10 @@ def ticket_page(ticket_id):
 
 @app.get("/services")
 def services_page():
+    verify_jwt_in_request(optional=True)
+    user = _request_user()
+    if user is None or user.role != UserRole.OWNER:
+        return redirect("/login")
     return render_template("services.html")
 
 
@@ -448,7 +574,7 @@ def list_services():
 
 
 @app.post("/api/services")
-@roles_required(*STAFF_ROLES)
+@roles_required(UserRole.OWNER)
 def create_service():
     body = _json_body()
     if body is None:
@@ -691,22 +817,224 @@ def extract_lead():
 @roles_required(UserRole.OWNER, UserRole.ADMIN, UserRole.TECHNICIAN)
 def transcribe_voice():
     audio = request.files.get("audio")
-    if audio is None or not audio.filename:
-        return jsonify({"error": "Upload an audio file in the 'audio' field."}), 400
-    #language_code = request.form.get("language_code", "hi-IN")
-    language_code = 'hi-IN'
+    file_id = request.form.get("file_id")
+    language_code = request.form.get("language_code", "auto")
     mode = request.form.get("mode", "codemix")
     if mode not in {"transcribe", "translate", "verbatim", "translit", "codemix"}:
         return jsonify({"error": "Unsupported transcription mode."}), 400
+
+    if audio is None or not audio.filename:
+        if not file_id:
+            return jsonify({"error": "Upload an audio file in the 'audio' field or provide a file_id."}), 400
+        path = _get_upload(file_id)
+        if path is None:
+            return jsonify({"error": "Upload not found or expired."}), 404
+        with open(path, "rb") as fh:
+            audio_bytes = fh.read()
+        _delete_upload(file_id)
+    else:
+        audio_bytes = audio.read()
+
     try:
         result = transcribe_audio(
-            audio.read(),
-            language_code='auto',
+            audio_bytes,
+            language_code=language_code,
             mode=mode,
         )
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     return jsonify(result)
+
+
+@app.post("/api/voice/upload")
+@roles_required(*ALL_ROLES)
+def voice_upload():
+    """Save a voice recording to the server for short-term use (5 min TTL)."""
+    audio = request.files.get("audio")
+    if audio is None or not audio.filename:
+        return jsonify({"error": "Upload an audio file in the 'audio' field."}), 400
+    file_id = _save_upload(audio)
+    meta = _uploads[file_id]
+    return jsonify({
+        "file_id": file_id,
+        "filename": secure_filename(audio.filename) or "recording.webm",
+        "url": f"/api/voice/uploads/{file_id}",
+        "expires_at": meta["expires_at"].isoformat(),
+    }), 201
+
+
+@app.get("/api/voice/uploads/<file_id>")
+@roles_required(*ALL_ROLES)
+def voice_upload_get(file_id):
+    """Serve a previously uploaded voice recording while it is still valid."""
+    path = _get_upload(file_id)
+    if path is None:
+        return jsonify({"error": "Upload not found or expired."}), 404
+    return send_file(path)
+
+
+@app.post("/api/voice/converse")
+@roles_required(*ALL_ROLES)
+def voice_converse():
+    """Full voice conversation: record -> transcribe (auto-detect) ->
+    process (reply or book) -> text-to-speech (in detected language) -> delete.
+
+    Accepts either a multipart ``audio`` file or a JSON ``file_id``.
+    ``mode`` can be ``reply`` (receptionist reply) or ``book`` (book a job).
+    """
+    _cleanup_expired_uploads()
+    if request.is_json:
+        body = request.get_json() or {}
+        mode = body.get("mode", "reply")
+        language_code = body.get("language_code", "auto")
+        file_id = body.get("file_id")
+    else:
+        mode = request.form.get("mode", "reply")
+        language_code = request.form.get("language_code", "auto")
+        file_id = request.form.get("file_id")
+
+    audio_bytes = None
+    if file_id:
+        path = _get_upload(file_id)
+        if path is None:
+            return jsonify({"error": "Upload not found or expired."}), 404
+        with open(path, "rb") as fh:
+            audio_bytes = fh.read()
+    elif not request.is_json and request.files.get("audio"):
+        audio_bytes = request.files["audio"].read()
+    else:
+        return jsonify({"error": "Provide an audio file or a file_id."}), 400
+
+    if not audio_bytes:
+        return jsonify({"error": "No audio data received."}), 400
+
+    # 1. Transcribe with auto-detected language.
+    try:
+        transcription = transcribe_audio(audio_bytes, language_code="unknown", mode="codemix")
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    transcript = transcription.get("text") or transcription.get("transcript") or ""
+    detected_lang = transcription.get("language_code") or language_code or "auto"
+
+    if not transcript.strip():
+        _delete_upload(file_id) if file_id else None
+        return jsonify({"error": "Could not transcribe the audio."}), 400
+
+    # 2. Process based on mode.
+    result = {}
+    if mode == "book":
+        # Book a job from the transcript.
+        lead = extract_lead_details(transcript, language_code=detected_lang)
+        phone = (lead.get("phone") or "").strip()
+        if not phone:
+            _delete_upload(file_id) if file_id else None
+            return jsonify({
+                "error": "Could not extract a phone number from the conversation.",
+                "transcript": transcript,
+                "language_code": detected_lang,
+                "lead": lead,
+            }), 400
+        customer = _find_or_create_customer(phone, lead.get("customer_name", ""))
+        service = _find_or_create_service(lead.get("service_required", "Service"), "General")
+        start = _parse_preferred_time(lead.get("preferred_time", ""))
+        try:
+            status = TicketStatus(lead.get("suggested_status") or TicketStatus.NEW.value)
+        except ValueError:
+            status = TicketStatus.NEW
+        ticket = Ticket(
+            customer_id=customer.id,
+            service_id=service.id,
+            start_date_time=start or datetime.utcnow(),
+            status=status,
+            description=lead.get("issue_description") or transcript,
+        )
+        db.session.add(ticket)
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            _delete_upload(file_id) if file_id else None
+            return jsonify({
+                "error": "Could not create the job.",
+                "transcript": transcript,
+                "language_code": detected_lang,
+                "lead": lead,
+            }), 409
+        reply = chat_completion(
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        "You are KaamOS, a polite receptionist for a local service "
+                        "business. Confirm the job booking in the requested language. "
+                        "Mention the service and scheduled time, and that a technician "
+                        "will be assigned shortly. Keep it concise and friendly. Do not "
+                        "invent prices."
+                    ),
+                },
+                {
+                    "role": "user",
+                    "content": (
+                        f"Language: {detected_lang}\n"
+                        f"Customer: {customer.name}\n"
+                        f"Service: {service.name}\n"
+                        f"Scheduled: {ticket.start_date_time.isoformat()}\n"
+                        f"Original message: {transcript}"
+                    ),
+                },
+            ],
+            temperature=0.4,
+        )
+        result = {
+            "ticket": _ticket_json(ticket),
+            "customer": _user_json(customer),
+            "service": _service_json(service),
+            "lead": lead,
+        }
+    else:
+        # Receptionist reply.
+        reply = chat_completion(
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        "You are KaamOS, a polite receptionist for a local service "
+                        "business. Reply in the same language as the customer's "
+                        "message. Ask concise questions to understand the customer's "
+                        "service need and contact details. Do not invent prices, "
+                        "appointment availability, or job status."
+                    ),
+                },
+                {
+                    "role": "user",
+                    "content": f"Language: {detected_lang}\nCustomer: {transcript}",
+                },
+            ],
+            temperature=0.4,
+        )
+        result = {}
+
+    # 3. Text-to-speech in the detected language.
+    audio_b64 = None
+    try:
+        spoken = speak_text(reply, language_code=detected_lang)
+        audios = getattr(spoken, "audios", None) or []
+        if audios:
+            audio_b64 = audios[0]
+    except Exception:
+        audio_b64 = None
+
+    # 4. Delete the uploaded recording after processing.
+    _delete_upload(file_id) if file_id else None
+
+    return jsonify({
+        "transcript": transcript,
+        "language_code": detected_lang,
+        "mode": mode,
+        "reply": reply,
+        "audio": audio_b64,
+        **result,
+    })
 
 
 @app.post("/api/receptionist/respond")
@@ -716,7 +1044,7 @@ def receptionist_respond():
     if body is None:
         return _bad_json()
     message = body.get("message")
-    language_code = body.get("language_code", "hi-IN")
+    language_code = body.get("language_code", "auto")
     if not isinstance(message, str) or not message.strip():
         return jsonify({"error": "message is required."}), 400
     if not isinstance(language_code, str):
@@ -728,10 +1056,10 @@ def receptionist_respond():
                 "role": "system",
                 "content": (
                     "You are KaamOS, a polite receptionist for a local service "
-                    "business. Reply in the requested language. Ask concise "
-                    "questions to understand the customer's service need and "
-                    "contact details. Do not invent prices, appointment "
-                    "availability, or job status."
+                    "business. Reply in the same language as the customer's "
+                    "message. Ask concise questions to understand the customer's "
+                    "service need and contact details. Do not invent prices, "
+                    "appointment availability, or job status."
                 ),
             },
             {
@@ -744,6 +1072,97 @@ def receptionist_respond():
     return jsonify({"reply": reply, "language_code": language_code})
 
 
+@app.post("/api/receptionist/book")
+@roles_required(*ALL_ROLES)
+def receptionist_book():
+    """Draft a reply and automatically create + schedule a job from the call.
+
+    Extracts structured lead details from the customer message, finds (or
+    creates) the customer and service records, and books a ticket using the
+    customer's preferred time. Returns the created ticket plus a localized
+    confirmation reply.
+    """
+    body = _json_body()
+    if body is None:
+        return _bad_json()
+    message = body.get("message")
+    language_code = body.get("language_code", "auto")
+    if not isinstance(message, str) or not message.strip():
+        return jsonify({"error": "message is required."}), 400
+    if not isinstance(language_code, str):
+        return jsonify({"error": "language_code must be a string."}), 400
+
+    lead = extract_lead_details(message.strip(), language_code=language_code)
+    phone = (lead.get("phone") or "").strip()
+    if not phone:
+        return jsonify({
+            "error": "Could not extract a phone number from the conversation.",
+            "lead": lead,
+        }), 400
+
+    customer = _find_or_create_customer(phone, lead.get("customer_name", ""))
+    service = _find_or_create_service(lead.get("service_required", "Service"), "General")
+
+    start = _parse_preferred_time(lead.get("preferred_time", ""))
+    suggested_status = lead.get("suggested_status") or TicketStatus.NEW.value
+    try:
+        status = TicketStatus(suggested_status)
+    except ValueError:
+        status = TicketStatus.NEW
+
+    ticket = Ticket(
+        customer_id=customer.id,
+        service_id=service.id,
+        start_date_time=start or datetime.utcnow(),
+        status=status,
+        description=lead.get("issue_description") or message.strip(),
+    )
+    db.session.add(ticket)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({
+            "error": "Could not create the job. Please try again.",
+            "lead": lead,
+        }), 409
+
+    reply = chat_completion(
+        messages=[
+            {
+                "role": "system",
+                "content": (
+                    "You are KaamOS, a polite receptionist for a local service "
+                    "business. Confirm the job booking in the requested language. "
+                    "Mention the service and scheduled time, and that a technician "
+                    "will be assigned shortly. Keep it concise and friendly. Do not "
+                    "invent prices."
+                ),
+            },
+            {
+                "role": "user",
+                "content": (
+                    f"Language: {language_code}\n"
+                    f"Customer: {customer.name}\n"
+                    f"Service: {service.name}\n"
+                    f"Scheduled: {ticket.start_date_time.isoformat()}\n"
+                    f"Original message: {message.strip()}"
+                ),
+            },
+        ],
+        temperature=0.4,
+    )
+
+    return jsonify({
+        "ticket": _ticket_json(ticket),
+        "customer": _user_json(customer),
+        "service": _service_json(service),
+        "lead": lead,
+        "reply": reply,
+        "language_code": language_code,
+    }), 201
+
+
 @app.post("/api/voice/invoice")
 @roles_required(UserRole.OWNER, UserRole.ADMIN, UserRole.TECHNICIAN)
 def voice_invoice():
@@ -753,7 +1172,7 @@ def voice_invoice():
     transcript = body.get("transcript")
     if not isinstance(transcript, str) or not transcript.strip():
         return jsonify({"error": "transcript is required."}), 400
-    language_code = body.get("language_code", "hi-IN")
+    language_code = body.get("language_code", "auto")
     if not isinstance(language_code, str):
         return jsonify({"error": "language_code must be a string."}), 400
     return jsonify(
@@ -768,8 +1187,7 @@ def speak():
     if body is None:
         return _bad_json()
     text = body.get("text")
-    #language_code = body.get("language_code", "hi-IN")
-    language_code = 'auto'
+    language_code = body.get("language_code", "auto")
     if not isinstance(text, str) or not text.strip():
         return jsonify({"error": "text is required."}), 400
     if not isinstance(language_code, str):
@@ -917,7 +1335,54 @@ def equipment_history(equipment_id):
     ])
 
 
+DEFAULT_OWNER_EMAIL = os.getenv("OWNER_DEFAULT_EMAIL", "owner@kaamos.local")
+DEFAULT_OWNER_PASSWORD = os.getenv(
+    "OWNER_DEFAULT_PASSWORD", "ownerpassword123"
+)
+
+DEFAULT_SERVICES = [
+    ("AC Repair", "Repair / Installation"),
+    ("Plumbing", "Repair / Maintenance"),
+    ("Electrical", "Repair / Installation"),
+    ("Appliance Repair", "Repair / Service"),
+]
+
+
+def _seed_default_owner():
+    """Seed the first owner account from ``OWNER_DEFAULT_EMAIL`` /
+    ``OWNER_DEFAULT_PASSWORD`` env vars (with fallbacks) when no owner exists."""
+    if User.query.filter_by(role=UserRole.OWNER).first() is not None:
+        return
+    owner = User(
+        name="Owner",
+        email=DEFAULT_OWNER_EMAIL.strip().lower(),
+        phone="9000000000",
+        role=UserRole.OWNER,
+    )
+    owner.set_password(DEFAULT_OWNER_PASSWORD)
+    db.session.add(owner)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+
+
+def _seed_default_services():
+    """Seed a small set of default services so the business can take bookings
+    right away. Only runs when the services table is empty."""
+    if Service.query.first() is not None:
+        return
+    for name, service_type in DEFAULT_SERVICES:
+        db.session.add(Service(name=name, type=service_type))
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+
+
 if __name__ == "__main__":
     with app.app_context():
         db.create_all()
+        _seed_default_owner()
+        _seed_default_services()
     app.run(debug=True, port=5000, host="0.0.0.0")

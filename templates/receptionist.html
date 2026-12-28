@@ -4,50 +4,230 @@
 <section class="page">
   <header class="page__header">
     <h1 class="page__title">AI Receptionist</h1>
-    <p class="page__subtitle">Draft a localized reply to a customer inquiry.</p>
+    <p class="page__subtitle">Draft a localized reply and auto-book a job from a customer conversation (text or voice).</p>
   </header>
+
+  <!-- Text-based receptionist -->
   <div class="card">
+    <h2 class="card__title">Text conversation</h2>
     <form id="receptionistForm" novalidate>
       <div class="form__group">
         <label class="form__label">Customer message</label>
-        <textarea name="message" class="form__control" rows="4" required placeholder="“Is AC service available tomorrow morning?”"></textarea>
+        <textarea name="message" class="form__control" rows="4" required placeholder="“Is AC service available tomorrow morning? My AC isn’t cooling.”"></textarea>
       </div>
       <div class="form__group">
         <label class="form__label">Language</label>
-        <input type="text" name="language_code" class="form__control" value="hi-IN">
+        <input type="text" name="language_code" class="form__control" value="auto">
+        <p class="form__help">Use "auto" to auto-detect the language.</p>
       </div>
       <div class="form__group form__actions">
-        <button type="submit" class="btn btn--primary btn--block">Draft reply</button>
+        <button type="button" class="btn btn--outline" id="replyBtn">Draft reply</button>
+        <button type="button" class="btn btn--primary" id="bookBtn">Book job from conversation</button>
       </div>
     </form>
-    <div id="replyBox" style="margin-top:16px"></div>
+    <div id="replyBox" style="margin-top:12px"></div>
+    <div id="bookingBox" style="margin-top:12px"></div>
     <div id="receptionistError" class="notice notice--error" style="display:none"></div>
+  </div>
+
+  <!-- Voice-based receptionist (record & book) -->
+  <div class="card">
+    <h2 class="card__title">Voice conversation — Record &amp; Book</h2>
+    <p class="muted">Record the customer's request. KaamOS transcribes it (auto-detecting language), books the job, and speaks the confirmation back.</p>
+    {% if true %}
+    <div class="form__group form__actions" style="display:flex;gap:8px;flex-direction:column">
+      <button type="button" id="voiceBookRecordBtn" class="btn btn--primary btn--block">
+        <span id="voiceBookRecordIcon">⏺</span> <span id="voiceBookRecordLabel">Start recording</span>
+      </button>
+      <button type="button" id="voiceBookProcessBtn" class="btn btn--outline btn--block" disabled>
+        ⏹ Stop &amp; book job
+      </button>
+    </div>
+    {% endif %}
+    <p class="muted" id="voiceBookStatus" style="font-size:0.85rem"></p>
+    <div id="voiceBookResult" style="margin-top:12px"></div>
+    <div id="voiceBookError" class="notice notice--error" style="display:none"></div>
   </div>
 </section>
 {% endblock %}
 {% block scripts %}
 <script>
-  document.getElementById('receptionistForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const form = e.target;
-    const error = document.getElementById('receptionistError');
-    const box = document.getElementById('replyBox');
+  /* ---------- Text-based receptionist ---------- */
+  const replyBtn = document.getElementById('replyBtn');
+  const bookBtn = document.getElementById('bookBtn');
+  const replyBox = document.getElementById('replyBox');
+  const bookingBox = document.getElementById('bookingBox');
+  const error = document.getElementById('receptionistError');
+
+  async function postJson(path, body) {
     error.style.display = 'none';
-    const res = await api('/api/receptionist/respond', {
-      method: 'POST',
-      body: { message: form.message.value, language_code: form.language_code.value || 'hi-IN' },
-    });
-    if (res.ok) {
-      box.innerHTML =
-        '<div class="card"><h3 class="card__title">Reply</h3><p class="reply-text">' +
-        escapeHtml(res.data.reply) +
-        '</p><p class="muted">Language: ' +
-        escapeHtml(res.data.language_code || '') +
-        '</p></div>';
-    } else {
-      error.textContent = res.data.error || 'Failed to draft reply.';
+    const res = await api(path, { method: 'POST', body });
+    if (!res.ok) {
+      throw new Error(res.data.error || 'Request failed.');
+    }
+    return res.data;
+  }
+
+  function showReply(data) {
+    replyBox.innerHTML =
+      '<div class="card"><h3 class="card__title">Draft reply</h3><p class="reply-text">' +
+      escapeHtml(data.reply) +
+      '</p><p class="muted">Language: ' +
+      escapeHtml(data.language_code || '') +
+      '</p></div>';
+  }
+
+  function showBooking(data) {
+    const t = data.ticket;
+    bookingBox.innerHTML =
+      '<div class="card"><h3 class="card__title">Job booked &amp; scheduled</h3>' +
+      '<table class="table table--plain">' +
+      '<tr><th>Ticket</th><td>#' + t.id + '</td></tr>' +
+      '<tr><th>Customer</th><td>' + escapeHtml(data.customer.name) + ' (#' + data.customer.id + ')</td></tr>' +
+      '<tr><th>Service</th><td>' + escapeHtml(data.service.name) + ' (#' + data.service.id + ')</td></tr>' +
+      '<tr><th>Status</th><td><span class="badge badge--' + badgeClass(t.status) + '">' +
+      escapeHtml(t.status || '—') + '</span></td></tr>' +
+      '<tr><th>Scheduled</th><td>' + formatDateTime(t.start_date_time) + '</td></tr>' +
+      '<tr><th>Description</th><td>' + escapeHtml(t.description || '—') + '</td></tr>' +
+      '</table>' +
+      '<h3 class="card__title">Confirmation reply</h3><p class="reply-text">' +
+      escapeHtml(data.reply) + '</p>' +
+      '<p class="muted">Language: ' + escapeHtml(data.language_code || '') + '</p>' +
+      '<div class="card__actions" style="margin-top:10px">' +
+      '<a href="/tickets/' + t.id + '" class="btn btn--primary btn--block">View job</a>' +
+      '</div></div>';
+  }
+
+  replyBtn.addEventListener('click', async () => {
+    const form = document.getElementById('receptionistForm');
+    replyBox.innerHTML = '';
+    bookingBox.innerHTML = '';
+    try {
+      const data = await postJson('/api/receptionist/respond', {
+        message: form.message.value,
+        language_code: form.language_code.value || 'unknown',
+      });
+      showReply(data);
+    } catch (err) {
+      error.textContent = err.message;
       error.style.display = '';
     }
   });
+
+  bookBtn.addEventListener('click', async () => {
+    const form = document.getElementById('receptionistForm');
+    replyBox.innerHTML = '';
+    bookingBox.innerHTML = '';
+    try {
+      const data = await postJson('/api/receptionist/book', {
+        message: form.message.value,
+        language_code: form.language_code.value || 'unknown',
+      });
+      showBooking(data);
+    } catch (err) {
+      error.textContent = err.message;
+      error.style.display = '';
+    }
+  });
+
+  /* ---------- Voice booking ---------- */
+  const voiceBookRecordBtn = document.getElementById('voiceBookRecordBtn');
+  const voiceBookProcessBtn = document.getElementById('voiceBookProcessBtn');
+  const voiceBookRecordIcon = document.getElementById('voiceBookRecordIcon');
+  const voiceBookRecordLabel = document.getElementById('voiceBookRecordLabel');
+  const voiceBookStatus = document.getElementById('voiceBookStatus');
+  const voiceBookResult = document.getElementById('voiceBookResult');
+  const voiceBookError = document.getElementById('voiceBookError');
+  let voiceBookBlob = null;
+
+  voiceBookRecordBtn.addEventListener('click', async () => {
+    voiceBookError.style.display = 'none';
+    voiceBookResult.innerHTML = '';
+    if (!isRecording()) {
+      try {
+        await startRecording();
+        voiceBookRecordBtn.classList.replace('btn--primary', 'btn--outline');
+        voiceBookRecordBtn.classList.add('btn--danger');
+        voiceBookRecordIcon.textContent = '⏹';
+        voiceBookRecordLabel.textContent = 'Recording…';
+        voiceBookProcessBtn.disabled = false;
+        voiceBookBlob = null;
+        voiceBookStatus.textContent = 'Recording… speak now.';
+      } catch (err) {
+        voiceBookError.textContent = err.message || 'Microphone access denied.';
+        voiceBookError.style.display = '';
+      }
+    } else {
+      try {
+        const blob = await stopRecording();
+        voiceBookBlob = blob;
+        voiceBookRecordBtn.classList.replace('btn--outline', 'btn--primary');
+        voiceBookRecordBtn.classList.remove('btn--danger');
+        voiceBookRecordIcon.textContent = '⏺';
+        voiceBookRecordLabel.textContent = 'Start recording';
+        voiceBookProcessBtn.disabled = false;
+        voiceBookStatus.textContent = 'Recorded. Click "Stop & book job" to process.';
+      } catch (err) {
+        voiceBookError.textContent = err.message || 'Failed to stop recording.';
+        voiceBookError.style.display = '';
+      }
+    }
+  });
+
+  voiceBookProcessBtn.addEventListener('click', async () => {
+    voiceBookError.style.display = 'none';
+    voiceBookProcessBtn.disabled = true;
+    try {
+      const fileId = await uploadAudio(voiceBookBlob);
+      voiceBookStatus.textContent = 'Transcribing, booking, and speaking…';
+      const data = await converseVoice(fileId, 'book');
+      voiceBookStatus.textContent = '';
+      const t = data.ticket || {};
+      voiceBookResult.innerHTML =
+        '<div class="card">' +
+        '<h3 class="card__title">Transcript</h3>' +
+        '<p class="reply-text">' + escapeHtml(data.transcript) + '</p>' +
+        '<p class="muted">Detected language: ' + escapeHtml(data.language_code) + '</p>' +
+        '<h3 class="card__title">Job booked &amp; scheduled</h3>' +
+        '<table class="table table--plain">' +
+        '<tr><th>Ticket</th><td>#' + t.id + '</td></tr>' +
+        '<tr><th>Customer</th><td>' + escapeHtml((data.customer && data.customer.name) || '—') + ' (#' + escapeHtml(String(t.customer_id || '—')) + ')</td></tr>' +
+        '<tr><th>Service</th><td>' + escapeHtml((data.service && data.service.name) || '—') + ' (#' + escapeHtml(String(t.service_id || '—')) + ')</td></tr>' +
+        '<tr><th>Status</th><td><span class="badge badge--' + badgeClass(t.status) + '">' +
+        escapeHtml(t.status || '—') + '</span></td></tr>' +
+        '<tr><th>Scheduled</th><td>' + formatDateTime(t.start_date_time) + '</td></tr>' +
+        '<tr><th>Description</th><td>' + escapeHtml(t.description || '—') + '</td></tr>' +
+        '</table>' +
+        '<h3 class="card__title">Confirmation (spoken)</h3><p class="reply-text">' +
+        escapeHtml(data.reply) + '</p>' +
+        (data.audio ? '<audio controls autoplay src="data:audio/wav;base64,' + data.audio + '"></audio>' : '') +
+        '</div>';
+    } catch (err) {
+      voiceBookError.textContent = err.message || 'Voice booking failed.';
+      voiceBookError.style.display = '';
+    } finally {
+      voiceBookProcessBtn.disabled = false;
+    }
+  });
+
+  function badgeClass(status) {
+    const s = (status || '').toLowerCase();
+    if (s === 'completed') {
+      return 'success';
+    }
+    if (s === 'in progress') {
+      return 'info';
+    }
+    if (s === 'technician assigned') {
+      return 'primary';
+    }
+    if (s === 'new' || s === 'created' || s === 'estimate/approval') {
+      return 'warning';
+    }
+    if (s === 'cancelled') {
+      return 'danger';
+    }
+    return 'muted';
+  }
 </script>
 {% endblock %}

@@ -156,3 +156,107 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 });
+
+/* ------------------------------------------------------------------ */
+/* Voice recording helpers                                            */
+/* ------------------------------------------------------------------ */
+
+let mediaRecorder = null;
+let audioChunks = [];
+let recordingStart = 0;
+
+/**
+ * Check whether the browser supports audio recording.
+ */
+function voiceRecordingSupported() {
+  return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+}
+
+/**
+ * Start recording audio from the microphone. Resolves when recording starts.
+ */
+async function startRecording() {
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+    throw new Error('Already recording.');
+  }
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  mediaRecorder = new MediaRecorder(stream);
+  audioChunks = [];
+  mediaRecorder.ondataavailable = (e) => {
+    if (e.data.size > 0) {
+      audioChunks.push(e.data);
+    }
+  };
+  mediaRecorder.start(200); // collect data every 200ms
+  recordingStart = Date.now();
+  return stream;
+}
+
+/**
+ * Stop recording and return a Promise that resolves with a Blob (webm).
+ */
+function stopRecording() {
+  return new Promise((resolve, reject) => {
+    if (!mediaRecorder) {
+      return reject(new Error('No recorder started.'));
+    }
+    mediaRecorder.onstop = () => {
+      const stream = mediaRecorder.stream;
+      stream.getTracks().forEach((t) => t.stop());
+      mediaRecorder = null;
+      const blob = new Blob(audioChunks, { type: 'audio/webm' });
+      audioChunks = [];
+      resolve(blob);
+    };
+    mediaRecorder.onerror = (e) => reject(e.error);
+    mediaRecorder.stop();
+  });
+}
+
+/**
+ * Is the recorder currently active?
+ */
+function isRecording() {
+  return !!mediaRecorder && mediaRecorder.state === 'recording';
+}
+
+/**
+ * Upload a recorded audio blob to the server. Returns the file_id.
+ */
+async function uploadAudio(blob) {
+  const fd = new FormData();
+  fd.append('audio', blob, 'recording.webm');
+  const res = await api('/api/voice/upload', { method: 'POST', body: fd });
+  if (!res.ok) {
+    throw new Error(res.data.error || 'Upload failed.');
+  }
+  return res.data.file_id;
+}
+
+/**
+ * Send a file_id (or raw blob) to /api/voice/converse for transcription +
+ * processing + TTS. Returns the JSON response.
+ */
+async function converseVoice(fileId, mode = 'reply') {
+  const res = await api('/api/voice/converse', {
+    method: 'POST',
+    body: { file_id: fileId, mode },
+  });
+  if (!res.ok) {
+    throw new Error(res.data.error || 'Voice processing failed.');
+  }
+  return res.data;
+}
+
+/**
+ * Play base64-encoded audio in an <audio> element.
+ */
+function playBase64Audio(base64, containerId) {
+  const container = document.getElementById(containerId);
+  if (!container) {
+    return;
+  }
+  container.innerHTML = `
+    <audio controls autoplay src="data:audio/wav;base64,${base64}"></audio>
+  `;
+}
