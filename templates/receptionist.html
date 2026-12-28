@@ -145,6 +145,26 @@
     voiceBookResult.innerHTML = '';
     if (!isRecording()) {
       try {
+        // First, play the booking prompt asking for name, address, service, phone.
+        voiceBookStatus.textContent = 'Getting booking prompt…';
+        const promptRes = await api('/api/voice/booking-prompt', {
+          method: 'POST',
+          body: {},
+        });
+        if (!promptRes.ok) {
+          throw new Error(promptRes.data.error || 'Failed to get booking prompt.');
+        }
+        const promptAudio = promptRes.data.audio;
+        if (promptAudio) {
+          await new Promise((resolve) => {
+            const el = document.createElement('audio');
+            el.src = 'data:audio/wav;base64,' + promptAudio;
+            el.play();
+            el.onended = resolve;
+            el.onerror = resolve;
+          });
+        }
+
         await startRecording();
         voiceBookRecordBtn.classList.replace('btn--primary', 'btn--outline');
         voiceBookRecordBtn.classList.add('btn--danger');
@@ -152,7 +172,7 @@
         voiceBookRecordLabel.textContent = 'Recording…';
         voiceBookProcessBtn.disabled = false;
         voiceBookBlob = null;
-        voiceBookStatus.textContent = 'Recording… speak now.';
+        voiceBookStatus.textContent = 'Recording… please state your name, address, service, and phone number.';
       } catch (err) {
         voiceBookError.textContent = err.message || 'Microphone access denied.';
         voiceBookError.style.display = '';

@@ -873,6 +873,49 @@ def voice_upload_get(file_id):
     return send_file(path)
 
 
+@app.post("/api/voice/booking-prompt")
+@roles_required(*ALL_ROLES)
+def voice_booking_prompt():
+    """Generate a spoken prompt asking the customer to state booking details.
+
+    Prompts the user to provide their name, address, service request, and
+    phone number before recording a voice booking.
+    """
+    reply = chat_completion(
+        messages=[
+            {
+                "role": "system",
+                "content": (
+                    "You are KaamOS, a polite receptionist for a local service "
+                    "business. Ask the customer to state their name, address, "
+                    "the service they need, and their phone number so you can "
+                    "book a job. Keep it short, friendly, and spoken. Do not "
+                    "invent prices or availability."
+                ),
+            },
+            {
+                "role": "user",
+                "content": (
+                    "Generate a short spoken prompt asking the customer for "
+                    "their name, address, service request, and phone number."
+                ),
+            },
+        ],
+        temperature=0.4,
+    )
+    try:
+        spoken = speak_text(reply, language_code="auto")
+        audios = getattr(spoken, "audios", None) or []
+        audio_b64 = audios[0] if audios else None
+    except Exception:
+        audio_b64 = None
+    return jsonify({
+        "prompt": reply,
+        "audio": audio_b64,
+        "language_code": "auto",
+    })
+
+
 @app.post("/api/voice/converse")
 @roles_required(*ALL_ROLES)
 def voice_converse():

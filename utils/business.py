@@ -110,9 +110,12 @@ def extract_lead_details(
         "repair, electrician, plumbing, appliance repair). Read the customer "
         "call transcript (may be in Hindi, Kannada, Tamil, English or code-mix) "
         "and extract the lead into JSON. Output ONLY valid JSON, no markdown.\n"
-        "Fields: customer_name, phone, service_required, locality, "
-        "preferred_time, contact_details, issue_description, suggested_status "
-        "('new' or 'created'). Omit unknown fields as empty strings."
+        "The customer was explicitly asked to state their name, address, "
+        "service request, and phone number. Extract these fields carefully:\n"
+        "customer_name (name), phone (phone number), service_required (service "
+        "requested), locality (address/location), preferred_time, "
+        "contact_details, issue_description, suggested_status ('new' or "
+        "'created'). Omit unknown fields as empty strings."
     )
     user_prompt = (
         f"Language: {resolved_language}\nTranscript:\n\"\"\"{transcript}\"\"\""
