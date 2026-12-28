@@ -68,8 +68,8 @@ def normalize_language_code(language: str) -> str:
     key = language.strip().lower()
     if key in SUPPORTED_LANGUAGES:
         return SUPPORTED_LANGUAGES[key]
-    if key in {"auto", "unknown"}:
-        return "unknown"
+    # if key in {"auto", "unknown"}:
+    #    return "unknown"
     if "-" in key:
         return key
     return DEFAULT_LANGUAGE

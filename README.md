@@ -82,7 +82,7 @@ characters. Generate one with
 `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Do not reuse the
 database password or commit the generated secret.
 
-Create the first owner using `flask --app app create-owner`; the command prompts
+Create the first owner using `python -m flask --app app create-owner`; the command prompts
 for account details and a password. Customers may self-register, but privileged
 roles cannot. Owners can create any role, while admins can create technician
 and customer accounts. The accepted role values are `owner`, `Admin`,

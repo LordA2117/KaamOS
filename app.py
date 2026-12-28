@@ -680,7 +680,8 @@ def extract_lead():
     transcript = body.get("transcript")
     if not isinstance(transcript, str) or not transcript.strip():
         return jsonify({"error": "transcript is required."}), 400
-    language_code = body.get("language_code", "hi-IN")
+    # language_code = body.get("language_code", "hi-IN")
+    language_code = 'auto'
     if not isinstance(language_code, str):
         return jsonify({"error": "language_code must be a string."}), 400
     return jsonify(extract_lead_details(transcript, language_code=language_code))
@@ -692,14 +693,15 @@ def transcribe_voice():
     audio = request.files.get("audio")
     if audio is None or not audio.filename:
         return jsonify({"error": "Upload an audio file in the 'audio' field."}), 400
-    language_code = request.form.get("language_code", "hi-IN")
+    #language_code = request.form.get("language_code", "hi-IN")
+    language_code = 'hi-IN'
     mode = request.form.get("mode", "codemix")
     if mode not in {"transcribe", "translate", "verbatim", "translit", "codemix"}:
         return jsonify({"error": "Unsupported transcription mode."}), 400
     try:
         result = transcribe_audio(
             audio.read(),
-            language_code=language_code,
+            language_code='auto',
             mode=mode,
         )
     except ValueError as exc:
@@ -766,7 +768,8 @@ def speak():
     if body is None:
         return _bad_json()
     text = body.get("text")
-    language_code = body.get("language_code", "hi-IN")
+    #language_code = body.get("language_code", "hi-IN")
+    language_code = 'auto'
     if not isinstance(text, str) or not text.strip():
         return jsonify({"error": "text is required."}), 400
     if not isinstance(language_code, str):
