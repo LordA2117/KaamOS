@@ -1712,4 +1712,4 @@ if __name__ == "__main__":
         db.create_all()
         _seed_default_owner()
         _seed_default_services()
-    app.run(debug=True, port=5000, host="0.0.0.0")
+    app.run(debug=False, port=5000, host="0.0.0.0")
