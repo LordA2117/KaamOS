@@ -1,29 +1,28 @@
 {% extends "base.html" %}
 {% block title %}Briefing{% endblock %}
 {% block content %}
-<section class="page">
-  <header class="page__header">
-    <h1 class="page__title">Business Briefing</h1>
-    <p class="page__subtitle">Daily spoken summary for the business owner.</p>
-  </header>
-  <div class="card">
-    <form id="briefingForm" novalidate>
-      <div class="form__group">
-        <label class="form__label">Date</label>
-        <input type="date" name="date" class="form__control">
+<div class="mb-6">
+  <h1 class="text-2xl font-bold text-slate-900">Business Briefing</h1>
+  <p class="text-slate-500">Daily spoken summary for the business owner.</p>
+</div>
+
+<div class="max-w-2xl">
+  <div class="rounded-xl border border-slate-200 bg-white shadow-sm p-6">
+    <form id="briefingForm" class="space-y-4" novalidate>
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-1.5">Date</label>
+        <input type="date" name="date" class="block w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-colors">
       </div>
-      <div class="form__group">
-        <label class="form__label">Language</label>
-        <input type="text" name="language_code" class="form__control" value="hi-IN">
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-1.5">Language</label>
+        <input type="text" name="language_code" class="block w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-colors" value="auto" placeholder="auto">
       </div>
-      <div class="form__group form__actions">
-        <button type="submit" class="btn btn--primary btn--block">Generate briefing</button>
-      </div>
+      <button type="submit" class="w-full px-4 py-2.5 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition-colors shadow-sm shadow-indigo-100">Generate briefing</button>
     </form>
-    <div id="briefingBox" style="margin-top:16px"></div>
-    <div id="briefingError" class="notice notice--error" style="display:none"></div>
+    <div id="briefingBox" class="mt-6"></div>
+    <div id="briefingError" class="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 hidden" role="alert"></div>
   </div>
-</section>
+</div>
 {% endblock %}
 {% block scripts %}
 <script>
@@ -32,23 +31,26 @@
     const form = e.target;
     const error = document.getElementById('briefingError');
     const box = document.getElementById('briefingBox');
-    error.style.display = 'none';
+    error.classList.add('hidden');
     const qs = new URLSearchParams();
     if (form.date.value) {
       qs.set('date', form.date.value);
     }
-    qs.set('language_code', form.language_code.value || 'hi-IN');
+    qs.set('language_code', form.language_code.value || 'auto');
     const res = await api('/api/briefing?' + qs.toString());
     if (res.ok) {
       box.innerHTML =
-        '<div class="card"><h3 class="card__title">Briefing for ' +
+        '<div class="rounded-xl border border-slate-200 bg-white shadow-sm p-6 mt-4">' +
+        '<h2 class="text-lg font-semibold text-slate-900 mb-2">Briefing for ' +
         escapeHtml(res.data.date) +
-        '</h3><p class="briefing-text">' +
+        '</h2>' +
+        '<p class="text-slate-700 leading-relaxed whitespace-pre-wrap">' +
         escapeHtml(res.data.summary) +
-        '</p></div>';
+        '</p>' +
+        '</div>';
     } else {
       error.textContent = res.data.error || 'Failed to generate briefing.';
-      error.style.display = '';
+      error.classList.remove('hidden');
     }
   });
 </script>

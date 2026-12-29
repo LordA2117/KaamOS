@@ -501,6 +501,17 @@ def login():
     })
 
 
+@app.post("/api/auth/logout")
+def logout():
+    """Log out the current user.
+
+    JWT is stateless, so the server cannot revoke the token. The client is
+    responsible for clearing the stored access token. This endpoint exists for
+    API completeness and to give clients a single place to call on sign-out.
+    """
+    return jsonify({"message": "Logged out successfully."})
+
+
 @app.post("/api/auth/register")
 def register_customer():
     body = _json_body()

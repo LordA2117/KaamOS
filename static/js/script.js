@@ -103,61 +103,101 @@ async function renderNav() {
     const res = await api('/api/auth/me');
     user = res.ok ? res.data : null;
   }
-  const loginLink = document.getElementById('loginLink');
-  const registerLink = document.getElementById('registerLink');
-  const logoutBtn = document.getElementById('logoutBtn');
-  const userText = document.getElementById('navbarUser');
-  const menu = document.getElementById('navbarMenu');
+
+  // Desktop (inline) elements
+  const inlineUser = document.getElementById('navbarUser');
+  const inlineUserName = document.getElementById('navbarUserName');
+  const inlineLogin = document.getElementById('loginLink');
+  const inlineRegister = document.getElementById('registerLink');
+  const inlineLogout = document.getElementById('logoutBtn');
+
+  // Mobile drawer elements
+  const mobileUser = document.getElementById('mobileUser');
+  const mobileUserName = document.getElementById('mobileUserName');
+  const mobileLogin = document.getElementById('mobileLoginLink');
+  const mobileRegister = document.getElementById('mobileRegisterLink');
+  const mobileLogout = document.getElementById('mobileLogoutBtn');
+
+  const setVisible = (el, show) => {
+    if (el) {
+      el.style.display = show ? '' : 'none';
+    }
+  };
+
+  const userLabel =
+    user
+      ? (user.name || user.email) + ' · ' + String(user.role || '').replace(/^\w/, (c) => c.toUpperCase())
+      : '';
 
   if (user) {
+    setVisible(inlineUser, true);
+    setVisible(inlineLogin, false);
+    setVisible(inlineRegister, false);
+    setVisible(inlineLogout, true);
+    setVisible(mobileUser, true);
+    setVisible(mobileLogin, false);
+    setVisible(mobileRegister, false);
+    setVisible(mobileLogout, true);
+    if (inlineUserName) inlineUserName.textContent = userLabel;
+    if (mobileUserName) mobileUserName.textContent = userLabel;
+
     const role = String(user.role || '').toLowerCase();
     const allowed = (el) => {
       const raw = el.dataset.roles;
-      if (!raw) {
-        return true; // visible to everyone
-      }
+      if (!raw) return true;
       const roles = raw.split(/\s+/);
       return roles.includes('*') || roles.includes(role);
     };
-
-    loginLink.style.display = 'none';
-    registerLink.style.display = 'none';
-    logoutBtn.style.display = '';
-    userText.textContent =
-      (user.name || user.email) + ' · ' + String(user.role || '').replace(/^\w/, (c) => c.toUpperCase());
-
-    if (menu) {
-      [...menu.children].forEach((link) => {
-        link.style.display = allowed(link) ? '' : 'none';
-      });
-    }
+    document.querySelectorAll('[data-roles]').forEach((link) => {
+      link.style.display = allowed(link) ? '' : 'none';
+    });
   } else {
-    loginLink.style.display = '';
-    registerLink.style.display = '';
-    logoutBtn.style.display = 'none';
-    userText.textContent = '';
-    if (menu) {
-      [...menu.children].forEach((link) => {
-        const raw = link.dataset.roles;
-        link.style.display = raw && raw.split(/\s+/).includes('*') ? '' : 'none';
-      });
-    }
+    setVisible(inlineUser, false);
+    setVisible(inlineLogin, true);
+    setVisible(inlineRegister, true);
+    setVisible(inlineLogout, false);
+    setVisible(mobileUser, false);
+    setVisible(mobileLogin, true);
+    setVisible(mobileRegister, true);
+    setVisible(mobileLogout, false);
+    if (inlineUserName) inlineUserName.textContent = '';
+    if (mobileUserName) mobileUserName.textContent = '';
+
+    document.querySelectorAll('[data-roles]').forEach((link) => {
+      const raw = link.dataset.roles;
+      link.style.display = raw && raw.split(/\s+/).includes('*') ? '' : 'none';
+    });
   }
+}
+
+async function doLogout() {
+  try {
+    await api('/api/auth/logout', { method: 'POST' });
+  } catch {
+    // Ignore errors; clear token regardless.
+  }
+  clearToken();
+  location.href = '/login';
 }
 
 document.addEventListener('DOMContentLoaded', () => {
   renderNav();
-  const toggle = document.querySelector('.navbar__toggle');
-  const menu = document.getElementById('navbarMenu');
-  if (toggle && menu) {
-    toggle.addEventListener('click', () => menu.classList.toggle('open'));
-  }
-  const logoutBtn = document.getElementById('logoutBtn');
-  if (logoutBtn) {
-    logoutBtn.addEventListener('click', () => {
-      clearToken();
-      location.href = '/login';
+
+  const btn = document.getElementById('mobileMenuBtn');
+  const menu = document.getElementById('mobileMenu');
+  if (btn && menu) {
+    btn.addEventListener('click', function () {
+      menu.classList.toggle('hidden');
     });
+  }
+
+  const inlineLogout = document.getElementById('logoutBtn');
+  const mobileLogout = document.getElementById('mobileLogoutBtn');
+  if (inlineLogout) {
+    inlineLogout.addEventListener('click', doLogout);
+  }
+  if (mobileLogout) {
+    mobileLogout.addEventListener('click', doLogout);
   }
 });
 

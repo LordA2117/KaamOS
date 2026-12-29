@@ -1,98 +1,108 @@
 {% extends "base.html" %}
-{% block title %}Voice{% endblock %}
+{% block title %}Voice Tools{% endblock %}
 {% block content %}
-<section class="page">
-  <header class="page__header">
-    <h1 class="page__title">Voice tools</h1>
-    <p class="page__subtitle">Record, transcribe, and speak — auto-detecting language.</p>
-  </header>
+<div class="mb-6">
+  <h1 class="text-2xl font-bold text-slate-900">Voice Tools</h1>
+  <p class="text-slate-500">Record, transcribe, and speak — auto-detecting language.</p>
+</div>
 
-  <div class="grid grid--2">
-    <!-- Record & Transcribe -->
-    <div class="card">
-      <h2 class="card__title">Record &amp; Transcribe</h2>
-      <p class="muted">Record your voice, KaamOS transcribes it (auto-detecting language).</p>
-      <div class="form__group form__actions" style="display:flex;gap:8px;flex-direction:column">
-        <button type="button" id="voiceRecordBtn" class="btn btn--primary btn--block">
-          <span id="voiceRecordIcon">⏺</span> <span id="voiceRecordLabel">Start recording</span>
-        </button>
-        <button type="button" id="voiceProcessBtn" class="btn btn--outline btn--block" disabled>
-          ⏹ Stop &amp; transcribe
-        </button>
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+  <!-- Record & Transcribe -->
+  <div class="rounded-xl border border-slate-200 bg-white shadow-sm p-6">
+    <div class="flex items-center gap-2 mb-4">
+      <div class="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center text-blue-600">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path></svg>
       </div>
-      <p class="muted" id="voiceStatus" style="font-size:0.85rem"></p>
-      <div id="voiceResult" style="margin-top:12px"></div>
-      <div id="voiceError" class="notice notice--error" style="display:none"></div>
+      <h2 class="text-lg font-semibold text-slate-900">Record &amp; Transcribe</h2>
     </div>
-
-    <!-- Record & Speak (TTS) -->
-    <div class="card">
-      <h2 class="card__title">Record &amp; Speak (Echo)</h2>
-      <p class="muted">Record a message; KaamOS transcribes and speaks it back in the same language.</p>
-      <div class="form__group form__actions" style="display:flex;gap:8px;flex-direction:column">
-        <button type="button" id="voiceEchoRecordBtn" class="btn btn--primary btn--block">
-          <span id="voiceEchoRecordIcon">⏺</span> <span id="voiceEchoRecordLabel">Start recording</span>
-        </button>
-        <button type="button" id="voiceEchoProcessBtn" class="btn btn--outline btn--block" disabled>
-          ⏹ Stop &amp; speak back
-        </button>
-      </div>
-      <p class="muted" id="voiceEchoStatus" style="font-size:0.85rem"></p>
-      <div id="voiceEchoResult" style="margin-top:12px"></div>
-      <div id="voiceEchoError" class="notice notice--error" style="display:none"></div>
+    <p class="text-sm text-slate-500 mb-4">Record your voice — KaamOS transcribes it, auto-detecting the language.</p>
+    <div class="flex flex-col gap-3">
+      <button type="button" id="voiceRecordBtn" class="flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition-colors shadow-sm shadow-indigo-200">
+        <span id="voiceRecordIcon">⏺</span> <span id="voiceRecordLabel">Start recording</span>
+      </button>
+      <button type="button" id="voiceProcessBtn" class="flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50 disabled:pointer-events-none transition-colors" disabled>
+        ⏹ Stop &amp; transcribe
+      </button>
     </div>
+    <p class="mt-2 text-xs text-slate-400" id="voiceStatus"></p>
+    <div id="voiceResult" class="mt-4"></div>
+    <div id="voiceError" class="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 hidden" role="alert"></div>
   </div>
 
-  <div class="card">
-    <h2 class="card__title">Transcribe uploaded file</h2>
-    <form id="transcribeForm" novalidate>
-      <div class="form__group">
-        <label class="form__label">Audio file</label>
-        <input type="file" name="audio" accept="audio/*" class="form__control" required>
+  <!-- Record & Speak (Echo) -->
+  <div class="rounded-xl border border-slate-200 bg-white shadow-sm p-6">
+    <div class="flex items-center gap-2 mb-4">
+      <div class="w-8 h-8 rounded-lg bg-emerald-100 flex items-center justify-center text-emerald-600">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 15l-2 5L9 9l11 4-5 2-.011-.022-.011-.022L15 15zM7.5 4.467l4.196 6.078a3 3 0 012.112 2.112l5.196 3 .011.022.011.022L23.5 14.533V11a3 3 0 00-3-3c-.628 0-1.213.192-1.707.523L17.5 7.934 15 8.667l-2.5-1.667L15 5.334c.396-.264.79-.408 1.206-.497a3 3 0 012.112-2.112L19.5 3.467A3 3 0 0015.75 2c-.628 0-1.213.192-1.707.523L11.5 4.934C10.791 5.248 10.5 5.642 10.5 6.075c0 .433.291.827.79 1.139l2.5 1.667-2.5 1.667-5.196-3A3 3 0 007.5 3c-1.658 0-3 1.35-3 3v3.467c0 .433.291.827.79 1.139l4.196 6.078c.493.714.784 1.557.784 2.423 0 .866-.291 1.709-.784 2.423z"></path></svg>
       </div>
-      <div class="form__group">
-        <label class="form__label">Language</label>
-        <input type="text" name="language_code" class="form__control" value="auto">
-        <p class="form__help">Use "auto" to auto-detect the language.</p>
+      <h2 class="text-lg font-semibold text-slate-900">Record &amp; Speak (Echo)</h2>
+    </div>
+    <p class="text-sm text-slate-500 mb-4">Record a message; KaamOS transcribes and speaks it back in the same language.</p>
+    <div class="flex flex-col gap-3">
+      <button type="button" id="voiceEchoRecordBtn" class="flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition-colors shadow-sm shadow-indigo-200">
+        <span id="voiceEchoRecordIcon">⏺</span> <span id="voiceEchoRecordLabel">Start recording</span>
+      </button>
+      <button type="button" id="voiceEchoProcessBtn" class="flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50 disabled:pointer-events-none transition-colors" disabled>
+        ⏹ Stop &amp; speak back
+      </button>
+    </div>
+    <p class="mt-2 text-xs text-slate-400" id="voiceEchoStatus"></p>
+    <div id="voiceEchoResult" class="mt-4"></div>
+    <div id="voiceEchoError" class="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 hidden" role="alert"></div>
+  </div>
+</div>
+
+<div class="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
+  <!-- Transcribe uploaded file -->
+  <div class="rounded-xl border border-slate-200 bg-white shadow-sm p-6">
+    <h2 class="text-lg font-semibold text-slate-900 mb-4">Transcribe uploaded file</h2>
+    <form id="transcribeForm" class="space-y-4" novalidate>
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-1.5">Audio file</label>
+        <input type="file" name="audio" accept="audio/*" class="block w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-colors" required>
       </div>
-      <div class="form__group">
-        <label class="form__label">Mode</label>
-        <select name="mode" class="form__control">
-          <option value="codemix">Code-mix</option>
-          <option value="transcribe">Transcribe</option>
-          <option value="translate">Translate</option>
-          <option value="verbatim">Verbatim</option>
-          <option value="translit">Transliterate</option>
-        </select>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1.5">Language</label>
+          <input type="text" name="language_code" class="block w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-colors" value="auto">
+          <p class="mt-1 text-xs text-slate-500">Use "auto" to auto-detect the language.</p>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1.5">Mode</label>
+          <select name="mode" class="block w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-colors">
+            <option value="codemix">Code-mix</option>
+            <option value="transcribe">Transcribe</option>
+            <option value="translate">Translate</option>
+            <option value="verbatim">Verbatim</option>
+            <option value="translit">Transliterate</option>
+          </select>
+        </div>
       </div>
-      <div class="form__group form__actions">
-        <button type="submit" class="btn btn--primary btn--block">Transcribe</button>
-      </div>
+      <button type="submit" class="w-full px-4 py-2.5 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition-colors shadow-sm shadow-indigo-100">Transcribe</button>
     </form>
-    <div id="transcribeResult" style="margin-top:12px"></div>
-    <div id="transcribeError" class="notice notice--error" style="display:none"></div>
+    <div id="transcribeResult" class="mt-4"></div>
+    <div id="transcribeError" class="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 hidden" role="alert"></div>
   </div>
 
-  <div class="card">
-    <h2 class="card__title">Text to speech</h2>
-    <form id="speakForm" novalidate>
-      <div class="form__group">
-        <label class="form__label">Text</label>
-        <textarea name="text" class="form__control" rows="4" required placeholder="Enter text to speak…"></textarea>
+  <!-- Text to speech -->
+  <div class="rounded-xl border border-slate-200 bg-white shadow-sm p-6">
+    <h2 class="text-lg font-semibold text-slate-900 mb-4">Text to speech</h2>
+    <form id="speakForm" class="space-y-4" novalidate>
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-1.5">Text</label>
+        <textarea name="text" class="block w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-colors" rows="4" required placeholder="Enter text to speak…"></textarea>
       </div>
-      <div class="form__group">
-        <label class="form__label">Language</label>
-        <input type="text" name="language_code" class="form__control" value="auto">
-        <p class="form__help">Use "auto" to auto-detect the language.</p>
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-1.5">Language</label>
+        <input type="text" name="language_code" class="block w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-colors" value="auto">
+        <p class="mt-1 text-xs text-slate-500">Use "auto" to auto-detect the language.</p>
       </div>
-      <div class="form__group form__actions">
-        <button type="submit" class="btn btn--primary btn--block">Speak</button>
-      </div>
+      <button type="submit" class="w-full px-4 py-2.5 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition-colors shadow-sm shadow-indigo-100">Speak</button>
     </form>
-    <div id="speakResult" style="margin-top:12px"></div>
-    <div id="speakError" class="notice notice--error" style="display:none"></div>
+    <div id="speakResult" class="mt-4"></div>
+    <div id="speakError" class="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 hidden" role="alert"></div>
   </div>
-</section>
+</div>
 {% endblock %}
 {% block scripts %}
 <script>
@@ -107,58 +117,64 @@
   let recordedBlob = null;
 
   recordBtn.addEventListener('click', async () => {
-    voiceError.style.display = 'none';
+    voiceError.classList.add('hidden');
     voiceResult.innerHTML = '';
     if (!isRecording()) {
       try {
         await startRecording();
-        recordBtn.classList.replace('btn--primary', 'btn--outline');
-        recordBtn.classList.add('btn--danger');
+        recordBtn.classList.replace('bg-indigo-600', 'bg-rose-600');
+        recordBtn.classList.replace('hover:bg-indigo-700', 'hover:bg-rose-700');
         recordIcon.textContent = '⏹';
         recordLabel.textContent = 'Recording…';
         processBtn.disabled = false;
+        processBtn.classList.replace('text-slate-600', 'text-indigo-600');
+        processBtn.classList.replace('border-slate-200', 'border-indigo-200');
+        processBtn.classList.replace('hover:bg-slate-50', 'hover:bg-indigo-50');
         recordedBlob = null;
         voiceStatus.textContent = 'Recording… speak now.';
+        voiceStatus.className = 'mt-2 text-xs text-indigo-600';
       } catch (err) {
         voiceError.textContent = err.message || 'Microphone access denied.';
-        voiceError.style.display = '';
+        voiceError.classList.remove('hidden');
       }
     } else {
       try {
         const blob = await stopRecording();
         recordedBlob = blob;
-        recordBtn.classList.replace('btn--outline', 'btn--primary');
-        recordBtn.classList.remove('btn--danger');
+        recordBtn.classList.replace('bg-rose-600', 'bg-indigo-600');
+        recordBtn.classList.replace('hover:bg-rose-700', 'hover:bg-indigo-700');
         recordIcon.textContent = '⏺';
         recordLabel.textContent = 'Start recording';
         processBtn.disabled = false;
         voiceStatus.textContent = 'Recorded. Click "Stop & transcribe" to process.';
+        voiceStatus.className = 'mt-2 text-xs text-slate-500';
       } catch (err) {
         voiceError.textContent = err.message || 'Failed to stop recording.';
-        voiceError.style.display = '';
+        voiceError.classList.remove('hidden');
       }
     }
   });
 
   processBtn.addEventListener('click', async () => {
-    voiceError.style.display = 'none';
+    voiceError.classList.add('hidden');
     processBtn.disabled = true;
     try {
       const fileId = await uploadAudio(recordedBlob);
       voiceStatus.textContent = 'Uploaded. Transcribing…';
+      voiceStatus.className = 'mt-2 text-xs text-slate-500';
       const data = await converseVoice(fileId, 'reply');
       voiceStatus.textContent = '';
       voiceResult.innerHTML =
-        '<div class="card">' +
-        '<h3 class="card__title">Transcript</h3>' +
-        '<p class="reply-text">' + escapeHtml(data.transcript) + '</p>' +
-        '<p class="muted">Detected language: ' + escapeHtml(data.language_code) + '</p>' +
-        (data.reply ? '<h3 class="card__title">Receptionist reply</h3><p class="reply-text">' + escapeHtml(data.reply) + '</p>' : '') +
-        (data.audio ? '<h3 class="card__title">Spoken reply</h3><audio controls autoplay src="data:audio/wav;base64,' + data.audio + '"></audio>' : '') +
+        '<div class="rounded-xl border border-slate-200 bg-white p-4">' +
+        '<h3 class="text-sm font-semibold text-slate-900 mb-2">Transcript</h3>' +
+        '<p class="text-sm text-slate-700 whitespace-pre-wrap mb-2">' + escapeHtml(data.transcript) + '</p>' +
+        '<p class="text-xs text-slate-500 mb-3">Detected language: ' + escapeHtml(data.language_code) + '</p>' +
+        (data.reply ? '<h3 class="text-sm font-semibold text-slate-900 mb-2">Receptionist reply</h3><p class="text-sm text-slate-700 whitespace-pre-wrap">' + escapeHtml(data.reply) + '</p>' : '') +
+        (data.audio ? '<h3 class="text-sm font-semibold text-slate-900 mb-2">Spoken reply</h3><audio controls autoplay class="w-full mt-2" src="data:audio/wav;base64,' + data.audio + '"></audio>' : '') +
         '</div>';
     } catch (err) {
       voiceError.textContent = err.message || 'Transcription failed.';
-      voiceError.style.display = '';
+      voiceError.classList.remove('hidden');
     } finally {
       processBtn.disabled = false;
     }
@@ -175,57 +191,63 @@
   let echoBlob = null;
 
   echoRecordBtn.addEventListener('click', async () => {
-    echoError.style.display = 'none';
+    echoError.classList.add('hidden');
     echoResult.innerHTML = '';
     if (!isRecording()) {
       try {
         await startRecording();
-        echoRecordBtn.classList.replace('btn--primary', 'btn--outline');
-        echoRecordBtn.classList.add('btn--danger');
+        echoRecordBtn.classList.replace('bg-indigo-600', 'bg-rose-600');
+        echoRecordBtn.classList.replace('hover:bg-indigo-700', 'hover:bg-rose-700');
         echoRecordIcon.textContent = '⏹';
         echoRecordLabel.textContent = 'Recording…';
         echoProcessBtn.disabled = false;
+        echoProcessBtn.classList.replace('text-slate-600', 'text-indigo-600');
+        echoProcessBtn.classList.replace('border-slate-200', 'border-indigo-200');
+        echoProcessBtn.classList.replace('hover:bg-slate-50', 'hover:bg-indigo-50');
         echoBlob = null;
         echoStatus.textContent = 'Recording… speak now.';
+        echoStatus.className = 'mt-2 text-xs text-indigo-600';
       } catch (err) {
         echoError.textContent = err.message || 'Microphone access denied.';
-        echoError.style.display = '';
+        echoError.classList.remove('hidden');
       }
     } else {
       try {
         const blob = await stopRecording();
         echoBlob = blob;
-        echoRecordBtn.classList.replace('btn--outline', 'btn--primary');
-        echoRecordBtn.classList.remove('btn--danger');
+        echoRecordBtn.classList.replace('bg-rose-600', 'bg-indigo-600');
+        echoRecordBtn.classList.replace('hover:bg-rose-700', 'hover:bg-indigo-700');
         echoRecordIcon.textContent = '⏺';
         echoRecordLabel.textContent = 'Start recording';
         echoProcessBtn.disabled = false;
         echoStatus.textContent = 'Recorded. Click "Stop & speak back" to process.';
+        echoStatus.className = 'mt-2 text-xs text-slate-500';
       } catch (err) {
         echoError.textContent = err.message || 'Failed to stop recording.';
-        echoError.style.display = '';
+        echoError.classList.remove('hidden');
       }
     }
   });
 
   echoProcessBtn.addEventListener('click', async () => {
-    echoError.style.display = 'none';
+    echoError.classList.add('hidden');
     echoProcessBtn.disabled = true;
     try {
       const fileId = await uploadAudio(echoBlob);
       echoStatus.textContent = 'Transcribing & speaking…';
+      echoStatus.className = 'mt-2 text-xs text-slate-500';
       const data = await converseVoice(fileId, 'reply');
       echoStatus.textContent = '';
       echoResult.innerHTML =
-        '<div class="card">' +
-        '<h3 class="card__title">Transcript</h3>' +
-        '<p class="reply-text">' + escapeHtml(data.transcript) + '</p>' +
-        '<p class="muted">Detected language: ' + escapeHtml(data.language_code) + '</p>' +
-        (data.audio ? '<h3 class="card__title">Spoken back</h3><audio controls autoplay src="data:audio/wav;base64,' + data.audio + '"></audio>' : '') +
+        '<div class="rounded-xl border border-slate-200 bg-white p-4">' +
+        '<h3 class="text-sm font-semibold text-slate-900 mb-2">Transcript</h3>' +
+        '<p class="text-sm text-slate-700 whitespace-pre-wrap mb-2">' + escapeHtml(data.transcript) + '</p>' +
+        '<p class="text-xs text-slate-500 mb-3">Detected language: ' + escapeHtml(data.language_code) + '</p>' +
+        (data.audio ? '<h3 class="text-sm font-semibold text-slate-900 mb-2">Spoken back</h3><audio controls autoplay class="w-full mt-2" src="data:audio/wav;base64,' + data.audio + '"></audio>' : '') +
         '</div>';
     } catch (err) {
       echoError.textContent = err.message || 'Voice echo failed.';
-      echoError.style.display = '';
+      echoError.classList.remove('hidden');
     } finally {
       echoProcessBtn.disabled = false;
     }
@@ -237,25 +259,25 @@
     const form = e.target;
     const error = document.getElementById('transcribeError');
     const result = document.getElementById('transcribeResult');
-    error.style.display = 'none';
+    error.classList.add('hidden');
     const fd = new FormData();
     fd.append('audio', form.audio.files[0]);
-    fd.append('language_code', form.language_code.value || 'unknown');
+    fd.append('language_code', form.language_code.value || 'auto');
     fd.append('mode', form.mode.value || 'codemix');
     const res = await api('/api/voice/transcribe', { method: 'POST', body: fd });
     if (res.ok) {
       const d = res.data;
       result.innerHTML =
-        '<div class="card"><p><strong>Transcript:</strong> ' +
+        '<div class="rounded-xl border border-slate-200 bg-white p-4"><p class="text-sm text-slate-700 whitespace-pre-wrap"><strong class="text-slate-900">Transcript:</strong> ' +
         escapeHtml(d.transcript || d.text || '') +
-        '</p><p class="muted">Language: ' +
+        '</p><p class="mt-2 text-xs text-slate-500">Language: ' +
         escapeHtml(d.language_code || '') +
         ' · Mode: ' +
         escapeHtml(d.mode || '') +
         '</p></div>';
     } else {
       error.textContent = res.data.error || 'Transcription failed.';
-      error.style.display = '';
+      error.classList.remove('hidden');
     }
   });
 
@@ -265,23 +287,23 @@
     const form = e.target;
     const error = document.getElementById('speakError');
     const result = document.getElementById('speakResult');
-    error.style.display = 'none';
+    error.classList.add('hidden');
     const res = await api('/api/voice/speak', {
       method: 'POST',
-      body: { text: form.text.value, language_code: form.language_code.value || 'unknown' },
+      body: { text: form.text.value, language_code: form.language_code.value || 'auto' },
     });
     if (res.ok) {
       const audio = (res.data.audios || [])[0];
       result.innerHTML = audio
-        ? '<div class="card"><audio controls src="data:audio/wav;base64,' +
-          audio +
-          '"></audio><p class="muted">' +
-          escapeHtml(res.data.language_code || '') +
-          '</p></div>'
-        : '<p class="muted">No audio returned.</p>';
+        ? '<div class="rounded-xl border border-slate-200 bg-white p-4"><audio controls class="w-full mt-2" src="data:audio/wav;base64,' +
+        audio +
+        '"></audio><p class="mt-2 text-xs text-slate-500">' +
+        escapeHtml(res.data.language_code || '') +
+        '</p></div>'
+        : '<p class="text-sm text-slate-500">No audio returned.</p>';
     } else {
       error.textContent = res.data.error || 'Speech failed.';
-      error.style.display = '';
+      error.classList.remove('hidden');
     }
   });
 </script>

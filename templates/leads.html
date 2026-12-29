@@ -1,35 +1,37 @@
 {% extends "base.html" %}
 {% block title %}Lead Manager{% endblock %}
 {% block content %}
-<section class="page">
-  <header class="page__header">
-    <h1 class="page__title">Lead Manager</h1>
-    <p class="page__subtitle">Extract structured job details from a customer call transcript.</p>
-  </header>
-  <div class="grid grid--2">
-    <div class="card">
-      <h2 class="card__title">Extract lead</h2>
-      <form id="leadForm" novalidate>
-        <div class="form__group">
-          <label class="form__label">Transcript</label>
-          <textarea name="transcript" class="form__control" rows="6" required placeholder="E.g. “Anna, tomorrow morning AC service available? My AC isn’t cooling.”"></textarea>
-        </div>
-        <div class="form__group">
-          <label class="form__label">Language</label>
-          <input type="text" name="language_code" class="form__control" value="hi-IN">
-        </div>
-        <div class="form__group form__actions">
-          <button type="submit" class="btn btn--primary btn--block">Extract</button>
-        </div>
-      </form>
-      <div id="leadError" class="notice notice--error" style="display:none"></div>
-    </div>
-    <div class="card" id="leadResult">
-      <h2 class="card__title">Extracted details</h2>
-      <p class="muted">Extracted fields appear here.</p>
+<div class="mb-6">
+  <h1 class="text-2xl font-bold text-slate-900">Lead Manager</h1>
+  <p class="text-slate-500">Extract structured job details from a customer call transcript.</p>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+  <!-- Extract lead -->
+  <div class="rounded-xl border border-slate-200 bg-white shadow-sm p-6">
+    <h2 class="text-lg font-semibold text-slate-900 mb-4">Extract lead details</h2>
+    <form id="leadForm" class="space-y-4" novalidate>
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-1.5">Transcript</label>
+        <textarea name="transcript" class="block w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-colors" rows="6" required placeholder="E.g. “Anna, tomorrow morning AC service available? My AC isn’t cooling.”"></textarea>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-1.5">Language</label>
+        <input type="text" name="language_code" class="block w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-colors" value="auto" placeholder="auto">
+      </div>
+      <button type="submit" class="w-full px-4 py-2.5 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition-colors shadow-sm shadow-indigo-100">Extract</button>
+    </form>
+    <div id="leadError" class="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 hidden" role="alert"></div>
+  </div>
+
+  <!-- Result -->
+  <div class="lg:col-span-1">
+    <div id="leadResult" class="rounded-xl border border-slate-200 bg-white shadow-sm p-6">
+      <h2 class="text-lg font-semibold text-slate-900 mb-4">Extracted details</h2>
+      <p class="text-sm text-slate-500">Extracted fields appear here.</p>
     </div>
   </div>
-</section>
+</div>
 {% endblock %}
 {% block scripts %}
 <script>
@@ -38,47 +40,45 @@
     const form = e.target;
     const error = document.getElementById('leadError');
     const result = document.getElementById('leadResult');
-    error.style.display = 'none';
+    error.classList.add('hidden');
     const res = await api('/api/leads/extract', {
       method: 'POST',
-      body: { transcript: form.transcript.value, language_code: form.language_code.value || 'hi-IN' },
+      body: { transcript: form.transcript.value, language_code: form.language_code.value || 'auto' },
     });
     if (res.ok) {
       const f = res.data;
       result.innerHTML =
-        '<h2 class="card__title">Extracted details</h2>' +
-        '<table class="table table--plain">' +
-        '<tr><th>Customer</th><td>' +
+        '<h2 class="text-lg font-semibold text-slate-900 mb-4">Extracted details</h2>' +
+        '<table class="w-full text-sm divide-y divide-slate-200">' +
+        '<tr><th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Customer</th><td class="px-4 py-3 text-slate-900">' +
         escapeHtml(f.customer_name || '—') +
         '</td></tr>' +
-        '<tr><th>Phone</th><td>' +
+        '<tr><th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Phone</th><td class="px-4 py-3 text-slate-900">' +
         escapeHtml(f.phone || '—') +
         '</td></tr>' +
-        '<tr><th>Service required</th><td>' +
+        '<tr><th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Service required</th><td class="px-4 py-3 text-slate-900">' +
         escapeHtml(f.service_required || '—') +
         '</td></tr>' +
-        '<tr><th>Locality</th><td>' +
+        '<tr><th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Locality</th><td class="px-4 py-3 text-slate-900">' +
         escapeHtml(f.locality || '—') +
         '</td></tr>' +
-        '<tr><th>Preferred time</th><td>' +
+        '<tr><th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Preferred time</th><td class="px-4 py-3 text-slate-900">' +
         escapeHtml(f.preferred_time || '—') +
         '</td></tr>' +
-        '<tr><th>Contact details</th><td>' +
+        '<tr><th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Contact details</th><td class="px-4 py-3 text-slate-900">' +
         escapeHtml(f.contact_details || '—') +
         '</td></tr>' +
-        '<tr><th>Issue</th><td>' +
+        '<tr><th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Issue</th><td class="px-4 py-3 text-slate-900">' +
         escapeHtml(f.issue_description || '—') +
         '</td></tr>' +
-        '<tr><th>Suggested status</th><td>' +
+        '<tr><th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Suggested status</th><td class="px-4 py-3 text-slate-900">' +
         escapeHtml(f.suggested_status || '—') +
         '</td></tr>' +
         '</table>' +
-        '<div class="form__group form__actions" style="margin-top:12px">' +
-        '<a href="/tickets/new" class="btn btn--primary btn--block">Create job from this lead</a>' +
-        '</div>';
+        '<div class="mt-6"><a href="/tickets/new" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition-colors shadow-sm shadow-indigo-100"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg> Create job from this lead</a></div>';
     } else {
       error.textContent = res.data.error || 'Extraction failed.';
-      error.style.display = '';
+      error.classList.remove('hidden');
     }
   });
 </script>
