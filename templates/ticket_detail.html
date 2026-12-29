@@ -1,84 +1,161 @@
 {% extends "base.html" %}
 {% block title %}Job #{{ ticket_id }}{% endblock %}
 {% block content %}
-<section class="page">
-  <header class="page__header">
-    <h1 class="page__title"><i data-lucide="clipboard-list"></i> Job #{{ ticket_id }}</h1>
-    <a href="/tickets" class="btn btn--outline"><i data-lucide="arrow-left"></i> Back to Jobs</a>
-  </header>
-  <div class="grid grid--2">
-    <div class="card" id="ticketView"><p class="muted">Loading job…</p></div>
-    <div class="card">
-      <h2 class="card__title">Update Job</h2>
-      <form id="updateForm" novalidate>
-        <div class="form__group">
-          <label class="form__label">Status</label>
-          <select name="status" class="form__control">
-            <option value="new">New</option>
-            <option value="Created">Created</option>
-            <option value="technician assigned">Technician assigned</option>
-            <option value="in progress">In progress</option>
-            <option value="estimate/approval">Estimate / approval</option>
-            <option value="completed">Completed</option>
-            <option value="cancelled">Cancelled</option>
-          </select>
-        </div>
-        <div class="form__group">
-          <label class="form__label">Equipment</label>
-          <select name="equipment_id" class="form__control" id="equipmentSelect">
-            <option value="">Loading equipment…</option>
-          </select>
-        </div>
-        <div class="form__group">
-          <label class="form__label">Technician (user ID)</label>
-          <input type="number" name="technician_id" class="form__control" placeholder="e.g. 3">
-        </div>
-        <div class="form__group">
-          <label class="form__label">Description</label>
-          <textarea name="description" class="form__control" rows="3"></textarea>
-        </div>
-        <div class="form__group">
-          <label class="form__label">Customer feedback (completed jobs only)</label>
-          <textarea name="customer_feedback" class="form__control" rows="3"></textarea>
-        </div>
-        <div class="form__group form__actions">
-          <button type="submit" class="btn btn--primary btn--block">Save changes</button>
-        </div>
-      </form>
-      <div id="updateError" class="notice notice--error" style="display:none"></div>
+<div class="flex items-center justify-between mb-6">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-900">Job #{{ ticket_id }}</h1>
+    <p class="text-slate-500">Job details and service history.</p>
+  </div>
+  <a href="/tickets" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors">
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"></path></svg>
+    Back to Jobs
+  </a>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+  <!-- Job info -->
+  <div class="lg:col-span-2">
+    <div class="rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div class="border-b border-slate-200 px-6 py-4">
+        <h2 class="text-lg font-semibold text-slate-900">Job Details</h2>
+      </div>
+      <div class="p-6" id="ticketView">
+        <table class="w-full text-sm divide-y divide-slate-200">
+          <tbody>
+            <tr class="py-3">
+              <th class="w-1/4 text-slate-500 font-medium">Customer</th>
+              <td class="text-slate-900" id="tCustomer">—</td>
+            </tr>
+            <tr class="py-3">
+              <th class="text-slate-500 font-medium">Service</th>
+              <td class="text-slate-900" id="tService">—</td>
+            </tr>
+            <tr class="py-3">
+              <th class="text-slate-500 font-medium">Status</th>
+              <td class="text-slate-900"><span id="tStatusBadge" class="badge-inline bg-slate-100 text-slate-500">—</span></td>
+            </tr>
+            <tr class="py-3">
+              <th class="text-slate-500 font-medium">Technician</th>
+              <td class="text-slate-900" id="tTechnician">—</td>
+            </tr>
+            <tr class="py-3">
+              <th class="text-slate-500 font-medium">Equipment</th>
+              <td class="text-slate-900" id="tEquipment">—</td>
+            </tr>
+            <tr class="py-3">
+              <th class="text-slate-500 font-medium">Payment</th>
+              <td class="text-slate-900" id="tPayment">—</td>
+            </tr>
+            <tr class="py-3">
+              <th class="text-slate-500 font-medium">Starts</th>
+              <td class="text-slate-900" id="tStarts">—</td>
+            </tr>
+            <tr class="py-3">
+              <th class="text-slate-500 font-medium">Ends</th>
+              <td class="text-slate-900" id="tEnds">—</td>
+            </tr>
+            <tr class="py-3">
+              <th class="text-slate-500 font-medium">Description</th>
+              <td class="text-slate-900" id="tDescription">—</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
-    <div class="card" style="grid-column: 1 / -1">
-      <h2 class="card__title">Equipment service history</h2>
-      <div id="equipmentHistory"><p class="muted">Loading history…</p></div>
-      <form id="historyForm" novalidate>
-        <h3 class="card__title">Add service record</h3>
-        <div class="form__group">
-          <label class="form__label">Event type</label>
-          <input type="text" name="event_type" class="form__control" required placeholder="Repair, inspection, maintenance">
+
+    <!-- Update job -->
+    <div class="rounded-xl border border-slate-200 bg-white shadow-sm mt-6">
+      <div class="border-b border-slate-200 px-6 py-4">
+        <h2 class="text-lg font-semibold text-slate-900">Update Job</h2>
+      </div>
+      <form id="updateForm" class="p-6 space-y-4" novalidate>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1.5">Status</label>
+            <select name="status" class="block w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-colors">
+              <option value="new">New</option>
+              <option value="Created">Created</option>
+              <option value="technician assigned">Technician assigned</option>
+              <option value="in progress">In progress</option>
+              <option value="estimate/approval">Estimate / approval</option>
+              <option value="completed">Completed</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1.5">Equipment (optional)</label>
+            <select name="equipment_id" class="block w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-colors" id="equipmentSelect">
+              <option value="">Loading equipment…</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1.5">Technician (user ID)</label>
+            <input type="number" name="technician_id" class="block w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-colors" placeholder="e.g. 3">
+          </div>
         </div>
-        <div class="form__group">
-          <label class="form__label">Work performed</label>
-          <textarea name="event_description" class="form__control" rows="2"></textarea>
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1.5">Description</label>
+          <textarea name="description" class="block w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-colors" rows="3"></textarea>
         </div>
-        <div class="form__group">
-          <label class="form__label">Parts replaced</label>
-          <textarea name="parts_replaced" class="form__control" rows="2"></textarea>
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1.5">Customer feedback (completed jobs only)</label>
+          <textarea name="customer_feedback" class="block w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-colors" rows="3"></textarea>
         </div>
-        <div class="form__group">
-          <label class="form__label">Condition after service</label>
-          <input type="text" name="condition_after" class="form__control">
-        </div>
-        <button type="submit" class="btn btn--outline">Add service record</button>
+        <button type="submit" class="w-full px-4 py-2.5 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition-colors shadow-sm shadow-indigo-100">Save changes</button>
       </form>
-      <div id="historyError" class="notice notice--error" style="display:none"></div>
+      <div id="updateError" class="px-6 py-3 rounded-lg border border-rose-200 bg-rose-50 text-sm text-rose-700 hidden" role="alert"></div>
     </div>
   </div>
-</section>
+
+  <!-- Equipment history sidebar -->
+  <div class="lg:col-span-1">
+    <div class="rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div class="border-b border-slate-200 px-6 py-4">
+        <h2 class="text-lg font-semibold text-slate-900">Service History</h2>
+      </div>
+      <div class="p-6" id="equipmentHistory">
+        <p class="text-slate-500">Loading history…</p>
+      </div>
+
+      <form id="historyForm" class="mt-6 p-6 border border-slate-200 rounded-lg bg-slate-50 space-y-4" novalidate>
+        <h3 class="text-sm font-semibold text-slate-700 uppercase tracking-wider">Add service record</h3>
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1.5">Event type</label>
+          <input type="text" name="event_type" class="block w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-colors" required placeholder="Repair, inspection, maintenance">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1.5">Work performed</label>
+          <textarea name="event_description" class="block w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-colors" rows="2"></textarea>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1.5">Parts replaced</label>
+          <textarea name="parts_replaced" class="block w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-colors" rows="2"></textarea>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1.5">Condition after service</label>
+          <input type="text" name="condition_after" class="block w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-colors">
+        </div>
+        <button type="submit" class="w-full px-4 py-2 rounded-lg border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-100 transition-colors">Add service record</button>
+      </form>
+      <div id="historyError" class="px-6 py-3 rounded-lg border border-rose-200 bg-rose-50 text-sm text-rose-700 hidden" role="alert"></div>
+    </div>
+  </div>
+</div>
 {% endblock %}
 {% block scripts %}
 <script>
   const ticketId = {{ ticket_id }};
   let currentEquipmentId = null;
+
+  function badgeClass(status) {
+    const s = (status || '').toLowerCase();
+    if (s === 'completed') return 'bg-emerald-100 text-emerald-700';
+    if (s === 'in progress') return 'bg-blue-100 text-blue-700';
+    if (s === 'technician assigned') return 'bg-indigo-100 text-indigo-700';
+    if (s === 'new' || s === 'created' || s === 'estimate/approval') return 'bg-amber-100 text-amber-700';
+    if (s === 'cancelled') return 'bg-rose-100 text-rose-700';
+    return 'bg-slate-100 text-slate-500';
+  }
 
   async function loadEquipmentOptions(selectedId) {
     const select = document.getElementById('equipmentSelect');
@@ -99,34 +176,32 @@
     const wrap = document.getElementById('equipmentHistory');
     currentEquipmentId = equipmentId || null;
     if (!equipmentId) {
-      wrap.innerHTML = '<p class="muted">No equipment is linked to this job.</p>';
+      wrap.innerHTML = '<p class="text-slate-500 text-center py-4">No equipment is linked to this job.</p>';
       return;
     }
     const res = await api('/api/equipment/' + equipmentId + '/history');
     if (!res.ok) {
-      wrap.innerHTML = `<p class="notice notice--error">${escapeHtml(res.data.error || 'Could not load service history.')}</p>`;
+      wrap.innerHTML = `<div class="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">${escapeHtml(res.data.error || 'Could not load service history.')}</div>`;
       return;
     }
     if (!res.data.length) {
-      wrap.innerHTML = '<p class="muted">No previous service records for this equipment.</p>';
+      wrap.innerHTML = '<p class="text-slate-500 text-center py-4">No previous service records for this equipment.</p>';
       return;
     }
     wrap.innerHTML =
-      '<table class="table"><thead><tr><th>Date / event</th><th>Work performed</th><th>Parts</th><th>Condition</th></tr></thead><tbody>' +
+      '<div class="space-y-4">' +
       res.data
         .map(
           (event) =>
-            `<tr><td>${formatDateTime(event.event_date)}<br>${escapeHtml(event.event_type)}</td><td>${escapeHtml(event.event_description || '—')}</td><td>${escapeHtml(event.parts_replaced || '—')}</td><td>${escapeHtml(event.condition_after || '—')}</td></tr>`
+            `<div class="p-3 rounded-lg border border-slate-200 bg-white"><p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">${escapeHtml(event.event_type)}</p><p class="text-sm text-slate-900 mt-1">${escapeHtml(event.event_description || '—')}</p><p class="text-xs text-slate-500 mt-1">Parts: ${escapeHtml(event.parts_replaced || '—')} · Condition: ${escapeHtml(event.condition_after || '—')} · ${formatDateTime(event.event_date)}</p></div>`
         )
         .join('') +
-      '</tbody></table>';
+      '</div>';
   }
 
   async function loadTicket() {
     const res = await api('/api/tickets/' + ticketId);
-    const wrap = document.getElementById('ticketView');
     if (!res.ok) {
-      wrap.innerHTML = '<p class="notice notice--error">Job not found.</p>';
       return;
     }
     const t = res.data;
@@ -136,39 +211,20 @@
     form.technician_id.value = t.technician_id || '';
     form.description.value = t.description || '';
     form.customer_feedback.value = t.customer_feedback || '';
-    wrap.innerHTML =
-      '<table class="table table--plain">' +
-      '<tr><th>Customer</th><td>#' +
-      t.customer_id +
-      '</td></tr>' +
-      '<tr><th>Service</th><td>#' +
-      t.service_id +
-      '</td></tr>' +
-      '<tr><th>Status</th><td><span class="badge badge--' +
-      badgeClass(t.status) +
-      '">' +
-      escapeHtml(t.status || '—') +
-      '</span></td></tr>' +
-      '<tr><th>Technician</th><td>' +
-      escapeHtml(String(t.technician_id || '—')) +
-      '</td></tr>' +
-      '<tr><th>Equipment</th><td>' +
-      escapeHtml(String(t.equipment_id || '—')) +
-      '</td></tr>' +
-      '<tr><th>Payment</th><td>' +
-      escapeHtml(String(t.payment_id || '—')) +
-      '</td></tr>' +
-      '<tr><th>Starts</th><td>' +
-      formatDateTime(t.start_date_time) +
-      '</td></tr>' +
-      '<tr><th>Ends</th><td>' +
-      formatDateTime(t.end_date_time) +
-      '</td></tr>' +
-      (t.description ? '<tr><th>Description</th><td>' + escapeHtml(t.description) + '</td></tr>' : '') +
-      (t.customer_feedback
-        ? '<tr><th>Feedback</th><td>' + escapeHtml(t.customer_feedback) + '</td></tr>'
-        : '') +
-      '</table>';
+
+    document.getElementById('tCustomer').textContent = '#' + t.customer_id;
+    document.getElementById('tService').textContent = '#' + t.service_id;
+    document.getElementById('tTechnician').textContent = '#' + (t.technician_id || '—');
+    document.getElementById('tEquipment').textContent = '#' + (t.equipment_id || '—');
+    document.getElementById('tPayment').textContent = '#' + (t.payment_id || '—');
+    document.getElementById('tStarts').textContent = formatDateTime(t.start_date_time) || '—';
+    document.getElementById('tEnds').textContent = formatDateTime(t.end_date_time) || '—';
+    document.getElementById('tDescription').textContent = t.description || '—';
+
+    const statusBadge = document.getElementById('tStatusBadge');
+    statusBadge.textContent = t.status || '—';
+    statusBadge.className = 'badge-inline ' + badgeClass(t.status);
+
     await loadEquipmentHistory(t.equipment_id);
   }
 
@@ -176,7 +232,7 @@
     e.preventDefault();
     const form = e.target;
     const error = document.getElementById('updateError');
-    error.style.display = 'none';
+    error.classList.add('hidden');
     const body = {};
     if (form.status.value) {
       body.status = form.status.value;
@@ -199,7 +255,7 @@
       loadTicket();
     } else {
       error.textContent = res.data.error || 'Update failed.';
-      error.style.display = '';
+      error.classList.remove('hidden');
     }
   });
 
@@ -207,10 +263,10 @@
     e.preventDefault();
     const form = e.target;
     const error = document.getElementById('historyError');
-    error.style.display = 'none';
+    error.classList.add('hidden');
     if (!currentEquipmentId) {
       error.textContent = 'Link equipment to this job before adding a service record.';
-      error.style.display = '';
+      error.classList.remove('hidden');
       return;
     }
     const res = await api('/api/equipment/' + currentEquipmentId + '/history', {
@@ -229,29 +285,9 @@
       loadEquipmentHistory(currentEquipmentId);
     } else {
       error.textContent = res.data.error || 'Could not add service record.';
-      error.style.display = '';
+      error.classList.remove('hidden');
     }
   });
-
-  function badgeClass(status) {
-    const s = (status || '').toLowerCase();
-    if (s === 'completed') {
-      return 'success';
-    }
-    if (s === 'in progress') {
-      return 'info';
-    }
-    if (s === 'technician assigned') {
-      return 'primary';
-    }
-    if (s === 'new' || s === 'created' || s === 'estimate/approval') {
-      return 'warning';
-    }
-    if (s === 'cancelled') {
-      return 'danger';
-    }
-    return 'muted';
-  }
 
   loadTicket();
 </script>

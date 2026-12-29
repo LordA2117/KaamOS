@@ -1,71 +1,89 @@
 {% extends "base.html" %}
 {% block title %}Book a Job{% endblock %}
 {% block content %}
-<section class="page page--narrow">
-  <div class="card">
-    <h1 class="card__title"><i data-lucide="calendar-plus"></i> Book a Job</h1>
-    <form id="ticketForm" novalidate>
-      <div class="form__group">
-        <label class="form__label">Customer</label>
-        <select name="customer_id" class="form__control" id="customerSelect" required>
-          <option value="">Loading customers…</option>
-        </select>
-        <p class="form__help">Customers are users with the Customer role.</p>
+<div class="max-w-2xl mx-auto">
+  <div class="mb-8">
+    <h1 class="text-2xl font-bold text-slate-900">Book a Job</h1>
+    <p class="text-slate-500 mt-1">Create a new service job for a customer.</p>
+  </div>
+
+  <div class="rounded-xl border border-slate-200 bg-white shadow-sm p-6">
+    <form id="ticketForm" class="space-y-6" novalidate>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1.5">Customer</label>
+          <select name="customer_id" class="block w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-colors" id="customerSelect" required>
+            <option value="">Loading customers…</option>
+          </select>
+          <p class="mt-1 text-xs text-slate-500">Customers are users with the Customer role.</p>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1.5">Service</label>
+          <select name="service_id" class="block w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-colors" id="serviceSelect" required>
+            <option value="">Loading services…</option>
+          </select>
+        </div>
       </div>
-      <div class="form__group">
-        <label class="form__label">Service</label>
-        <select name="service_id" class="form__control" id="serviceSelect" required>
-          <option value="">Loading services…</option>
-        </select>
-      </div>
-      <div class="form__group">
-        <label class="form__label">Equipment (optional)</label>
-        <select name="equipment_id" class="form__control" id="equipmentSelect">
+
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-1.5">Equipment (optional)</label>
+        <select name="equipment_id" class="block w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-colors" id="equipmentSelect">
           <option value="">No equipment linked</option>
         </select>
       </div>
-      <details class="form__group">
-        <summary>Add equipment record</summary>
-        <div class="form__group">
-          <label class="form__label">Product name</label>
-          <input type="text" id="equipmentName" class="form__control">
+
+      <details class="border border-slate-200 rounded-lg overflow-hidden">
+        <summary class="flex items-center justify-between px-3 py-2 bg-slate-50 cursor-pointer list-none hover:bg-slate-100">
+          <span class="text-sm font-medium text-slate-700">Add equipment record</span>
+          <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+        </summary>
+        <div class="p-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1.5">Product name</label>
+            <input type="text" id="equipmentName" class="block w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-colors">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1.5">Serial number</label>
+            <input type="text" id="equipmentSerial" class="block w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-colors">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1.5">Brand</label>
+            <input type="text" id="equipmentBrand" class="block w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-colors">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1.5">Category</label>
+            <input type="text" id="equipmentCategory" class="block w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-colors">
+          </div>
+          <button type="button" class="col-span-1 sm:col-span-2 px-4 py-2 rounded-lg border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors" id="addEquipmentButton">Add equipment</button>
         </div>
-        <div class="form__group">
-          <label class="form__label">Serial number</label>
-          <input type="text" id="equipmentSerial" class="form__control">
-        </div>
-        <div class="form__group">
-          <label class="form__label">Brand</label>
-          <input type="text" id="equipmentBrand" class="form__control">
-        </div>
-        <div class="form__group">
-          <label class="form__label">Category</label>
-          <input type="text" id="equipmentCategory" class="form__control">
-        </div>
-        <button type="button" class="btn btn--outline" id="addEquipmentButton">Add equipment</button>
       </details>
-      <div class="form__group">
-        <label class="form__label">Start date &amp; time</label>
-        <input type="datetime-local" name="start_date_time" class="form__control">
+
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-1.5">Start date &amp; time</label>
+        <input type="datetime-local" name="start_date_time" class="block w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-colors">
       </div>
-      <div class="form__group">
-        <label class="form__label">Description</label>
-        <textarea name="description" class="form__control" rows="3" placeholder="What does the customer need?"></textarea>
+
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-1.5">Description</label>
+        <textarea name="description" class="block w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-colors" rows="3" placeholder="What does the customer need?"></textarea>
       </div>
-      <div class="form__group">
-        <label class="form__label">Status</label>
-        <select name="status" class="form__control">
+
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-1.5">Status</label>
+        <select name="status" class="block w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-colors">
           <option value="new">New</option>
           <option value="Created">Created</option>
         </select>
       </div>
-      <div class="form__group form__actions">
-        <button type="submit" class="btn btn--primary btn--block">Create Job</button>
+
+      <div class="pt-4">
+        <button type="submit" class="w-full px-4 py-2.5 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition-colors shadow-sm shadow-indigo-100">Create Job</button>
       </div>
     </form>
-    <div id="ticketError" class="notice notice--error" style="display:none"></div>
+
+    <div id="ticketError" class="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 hidden" role="alert"></div>
   </div>
-</section>
+</div>
 {% endblock %}
 {% block scripts %}
 <script>
@@ -102,7 +120,7 @@
 
   document.getElementById('addEquipmentButton').addEventListener('click', async () => {
     const error = document.getElementById('ticketError');
-    error.style.display = 'none';
+    error.classList.add('hidden');
     const res = await api('/api/equipment', {
       method: 'POST',
       body: {
@@ -114,7 +132,7 @@
     });
     if (!res.ok) {
       error.textContent = res.data.error || 'Could not add equipment.';
-      error.style.display = '';
+      error.classList.remove('hidden');
       return;
     }
     const option = document.createElement('option');
@@ -122,6 +140,10 @@
     option.textContent = `#${res.data.id} — ${res.data.name} (${res.data.serial_number})`;
     document.getElementById('equipmentSelect').append(option);
     document.getElementById('equipmentSelect').value = String(res.data.id);
+    document.getElementById('equipmentName').value = '';
+    document.getElementById('equipmentSerial').value = '';
+    document.getElementById('equipmentBrand').value = '';
+    document.getElementById('equipmentCategory').value = '';
     showNotice('Equipment record added.');
   });
 
@@ -129,7 +151,7 @@
     e.preventDefault();
     const form = e.target;
     const error = document.getElementById('ticketError');
-    error.style.display = 'none';
+    error.classList.add('hidden');
     const body = {
       customer_id: parseInt(form.customer_id.value, 10),
       service_id: parseInt(form.service_id.value, 10),
@@ -147,7 +169,7 @@
       location.href = '/tickets/' + res.data.id;
     } else {
       error.textContent = res.data.error || 'Failed to create job.';
-      error.style.display = '';
+      error.classList.remove('hidden');
     }
   });
 

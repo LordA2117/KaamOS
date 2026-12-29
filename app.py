@@ -457,11 +457,6 @@ def payments_page():
     return render_template("payments.html")
 
 
-@app.get("/voice")
-def voice_page():
-    return render_template("voice.html")
-
-
 @app.get("/leads")
 def leads_page():
     return render_template("leads.html")

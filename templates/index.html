@@ -1,58 +1,133 @@
 {% extends "base.html" %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
-<section class="page">
-  <header class="page__header">
+<section>
+  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
     <div>
-      <span class="auth-card__eyebrow">Operations overview</span>
-      <h1 class="page__title">Dashboard</h1>
-      <p class="page__subtitle">Your service business at a glance.</p>
+      <h1 class="text-3xl font-bold text-slate-900">Dashboard</h1>
+      <p class="text-slate-500 mt-1">Your service business at a glance.</p>
     </div>
-  </header>
-
-  <div id="auth-prompt" class="card card--notice">
-    <p>Log in to see your dashboard stats and manage jobs.</p>
-    <div class="card__actions">
-      <a href="/login" class="btn">Log in</a>
-      <a href="/register" class="btn btn--outline">Create an account</a>
+    <div class="flex gap-2">
+      <a href="/tickets/new" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition-colors shadow-sm shadow-indigo-100">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg>
+        Book a Job
+      </a>
     </div>
   </div>
 
-  <div id="dashboard-app" style="display:none">
-    <div class="stats-grid">
-      <div class="stat-card">
-        <span class="stat__value" id="statTickets">–</span>
-        <span class="stat__label">Jobs</span>
+  <!-- Auth prompt -->
+  <div id="auth-prompt" class="mb-8 rounded-xl border border-amber-100 bg-amber-50 p-6">
+    <div class="flex items-start gap-3">
+      <div class="flex-shrink-0 w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center">
+        <svg class="w-5 h-5 text-amber-600" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"></path></svg>
       </div>
-      <div class="stat-card">
-        <span class="stat__value" id="statPending">–</span>
-        <span class="stat__label">Pending payments</span>
-      </div>
-      <div class="stat-card">
-        <span class="stat__value" id="statCompleted">–</span>
-        <span class="stat__label">Completed jobs</span>
-      </div>
-      <div class="stat-card">
-        <span class="stat__value" id="statOverdue">–</span>
-        <span class="stat__label">Overdue payments</span>
+      <div>
+        <h3 class="text-sm font-medium text-amber-800">Log in to see your dashboard</h3>
+        <p class="mt-1 text-sm text-amber-700">Sign in to view your job stats, manage bookings, and track payments.</p>
       </div>
     </div>
+    <div class="mt-4 flex gap-2 pt-4 border-t border-amber-200">
+      <a href="/login" class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700">Log in</a>
+      <a href="/register" class="px-4 py-2 rounded-lg border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50">Create an account</a>
+    </div>
+  </div>
 
-    <div class="grid grid--2">
-      <div class="card">
-        <h2 class="card__title">Recent Jobs</h2>
-        <div class="table-wrap" id="recentTickets"></div>
+  <!-- Dashboard app (shown when logged in) -->
+  <div id="dashboard-app" class="hidden">
+
+    <!-- Stats -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+      <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div class="flex items-center gap-3">
+          <div class="p-2 rounded-lg bg-blue-50 text-blue-600">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+          </div>
+          <div>
+            <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Total Jobs</p>
+            <p class="text-2xl font-bold text-slate-900" id="statTickets">–</p>
+          </div>
+        </div>
       </div>
-      <div class="card">
-        <h2 class="card__title"><i data-lucide="zap"></i> Quick actions</h2>
-        <div class="quick-actions">
-          <a href="/tickets/new" class="quick-action"><i data-lucide="calendar-plus"></i><span>Book a Job</span></a>
-          <a href="/tickets" class="quick-action"><i data-lucide="clipboard-list"></i><span>View All Jobs</span></a>
-          <a href="/receptionist" class="quick-action"><i data-lucide="messages-square"></i><span>AI Receptionist</span></a>
-          <a href="/voice" class="quick-action"><i data-lucide="audio-lines"></i><span>Voice Tools</span></a>
+      <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div class="flex items-center gap-3">
+          <div class="p-2 rounded-lg bg-amber-50 text-amber-600">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+          </div>
+          <div>
+            <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Pending Payments</p>
+            <p class="text-2xl font-bold text-slate-900" id="statPending">–</p>
+          </div>
+        </div>
+      </div>
+      <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div class="flex items-center gap-3">
+          <div class="p-2 rounded-lg bg-emerald-50 text-emerald-600">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+          </div>
+          <div>
+            <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Completed Jobs</p>
+            <p class="text-2xl font-bold text-slate-900" id="statCompleted">–</p>
+          </div>
+        </div>
+      </div>
+      <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div class="flex items-center gap-3">
+          <div class="p-2 rounded-lg bg-rose-50 text-rose-600">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+          </div>
+          <div>
+            <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Overdue Payments</p>
+            <p class="text-2xl font-bold text-slate-900" id="statOverdue">–</p>
+          </div>
         </div>
       </div>
     </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <!-- Recent jobs -->
+      <div class="lg:col-span-2">
+        <div class="rounded-xl border border-slate-200 bg-white shadow-sm">
+          <div class="border-b border-slate-200 px-6 py-4">
+            <h2 class="text-lg font-semibold text-slate-900">Recent Jobs</h2>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm divide-y divide-slate-200">
+              <thead>
+                <tr class="bg-slate-50">
+                  <th class="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Job</th>
+                  <th class="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Description</th>
+                  <th class="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+                  <th class="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Starts</th>
+                </tr>
+              </thead>
+              <tbody id="recentTickets"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick actions -->
+      <div class="lg:col-span-1">
+        <div class="rounded-xl border border-slate-200 bg-white shadow-sm p-6">
+          <h2 class="text-lg font-semibold text-slate-900 mb-6">Quick actions</h2>
+          <div class="space-y-3">
+            <a href="/tickets/new" class="block w-full text-left px-4 py-3 rounded-lg border border-slate-200 bg-white text-slate-700 font-medium hover:bg-indigo-50 hover:border-indigo-200 hover:text-indigo-700 transition-colors flex items-center gap-2">
+              <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg>
+              Book a Job
+            </a>
+            <a href="/tickets" class="block w-full text-left px-4 py-3 rounded-lg border border-slate-200 bg-white text-slate-700 font-medium hover:bg-indigo-50 hover:border-indigo-200 hover:text-indigo-700 transition-colors flex items-center gap-2">
+              <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+              View All Jobs
+            </a>
+            <a href="/receptionist" class="block w-full text-left px-4 py-3 rounded-lg border border-slate-200 bg-white text-slate-700 font-medium hover:bg-indigo-50 hover:border-indigo-200 hover:text-indigo-700 transition-colors flex items-center gap-2">
+              <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-5 0a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+              AI Receptionist
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+
   </div>
 </section>
 {% endblock %}
@@ -63,8 +138,8 @@
     const prompt = document.getElementById('auth-prompt');
     const app = document.getElementById('dashboard-app');
     if (!token) {
-      prompt.style.display = '';
-      app.style.display = 'none';
+      prompt.classList.remove('hidden');
+      app.classList.add('hidden');
       return;
     }
     const [ticketsRes, paymentsRes] = await Promise.all([
@@ -89,42 +164,30 @@
     ).length;
 
     const wrap = document.getElementById('recentTickets');
-    wrap.innerHTML =
-      '<table class="table"><thead><tr><th>Job</th><th>Description</th><th>Status</th><th>Starts</th></tr></thead><tbody>' +
-      tickets
-        .slice(0, 5)
-        .map(
-          (t) =>
-            `<tr><td>#${t.id}</td><td>${escapeHtml(t.description || '—')}</td><td><span class="badge badge--${badgeClass(
-              t.status
-            )}">${escapeHtml(t.status || '—')}</span></td><td>${formatDateTime(
-              t.start_date_time
-            )}</td></tr>`
-        )
-        .join('') +
-      '</tbody></table>';
-    prompt.style.display = 'none';
-    app.style.display = '';
+    if (!tickets.length) {
+      wrap.innerHTML = '<tr><td colspan="4" class="px-6 py-4 text-center text-slate-500">No jobs yet. <a href="/tickets/new" class="text-indigo-600 hover:text-indigo-700 font-medium">Book your first job</a>.</td></tr>';
+    } else {
+      wrap.innerHTML =
+        tickets
+          .slice(0, 5)
+          .map(
+            (t) =>
+              `<tr class="hover:bg-slate-50 transition-colors"><td class="px-6 py-4 whitespace-nowrap">#${t.id}</td><td class="px-6 py-4">${escapeHtml(t.description || '—')}</td><td class="px-6 py-4"><span class="badge-inline ${badgeClass(t.status)}">${escapeHtml(t.status || '—')}</span></td><td class="px-6 py-4 whitespace-nowrap text-slate-500">${formatDateTime(t.start_date_time)}</td></tr>`
+          )
+          .join('');
+    }
+    prompt.classList.add('hidden');
+    app.classList.remove('hidden');
   }
 
   function badgeClass(status) {
     const s = (status || '').toLowerCase();
-    if (s === 'completed') {
-      return 'success';
-    }
-    if (s === 'in progress') {
-      return 'info';
-    }
-    if (s === 'technician assigned') {
-      return 'primary';
-    }
-    if (s === 'new' || s === 'created' || s === 'estimate/approval') {
-      return 'warning';
-    }
-    if (s === 'cancelled') {
-      return 'danger';
-    }
-    return 'muted';
+    if (s === 'completed') return 'bg-emerald-100 text-emerald-700';
+    if (s === 'in progress') return 'bg-blue-100 text-blue-700';
+    if (s === 'technician assigned') return 'bg-indigo-100 text-indigo-700';
+    if (s === 'new' || s === 'created' || s === 'estimate/approval') return 'bg-amber-100 text-amber-700';
+    if (s === 'cancelled') return 'bg-rose-100 text-rose-700';
+    return 'bg-slate-100 text-slate-500';
   }
 
   loadDashboard();

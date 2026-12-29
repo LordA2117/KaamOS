@@ -6,57 +6,103 @@
   <meta name="theme-color" content="#0b1220">
   <meta name="description" content="KaamOS AI operations manager for modern service businesses.">
   <title>{% block title %}KaamOS{% endblock %} — AI Operations Manager</title>
+  <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/tailwind.css') }}">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+  <style>
+    /* Tailwind config overrides live in static/css/style.css */
+  </style>
 </head>
-<body>
-  <a class="skip-link" href="#main-content">Skip to main content</a>
-  <nav class="navbar">
-    <div class="navbar__inner">
-      <a href="/" class="navbar__brand" aria-label="KaamOS dashboard">
-        <span class="navbar__brand-mark"><i data-lucide="sparkles" aria-hidden="true"></i></span>
-        <span>KaamOS</span>
-      </a>
-      <button class="navbar__toggle" aria-label="Toggle navigation" aria-expanded="false">
-        <span></span><span></span><span></span>
-      </button>
-      <div class="navbar__menu" id="navbarMenu">
-        <span class="navbar__menu-label">Workspace</span>
-        <a href="/" class="navbar__link" data-roles="*"><i data-lucide="layout-dashboard"></i><span>Dashboard</span></a>
-        <a href="/tickets" class="navbar__link" data-roles="*"><i data-lucide="clipboard-list"></i><span>Jobs</span></a>
-        <a href="/tickets/new" class="navbar__link" data-roles="*"><i data-lucide="calendar-plus"></i><span>Book a Job</span></a>
-        <span class="navbar__menu-label">Manage</span>
-        <a href="/services" class="navbar__link" data-roles="owner"><i data-lucide="wrench"></i><span>Services</span></a>
-        <a href="/customers" class="navbar__link" data-roles="owner admin"><i data-lucide="users"></i><span>Customers</span></a>
-        <a href="/payments" class="navbar__link" data-roles="owner admin"><i data-lucide="credit-card"></i><span>Payments</span></a>
-        <span class="navbar__menu-label">AI tools</span>
-        <a href="/leads" class="navbar__link" data-roles="owner admin technician"><i data-lucide="scan-text"></i><span>Lead Manager</span></a>
-        <a href="/receptionist" class="navbar__link" data-roles="*"><i data-lucide="messages-square"></i><span>Receptionist</span></a>
-        <a href="/briefing" class="navbar__link" data-roles="owner admin"><i data-lucide="sunrise"></i><span>Briefing</span></a>
-        <a href="/recovery" class="navbar__link" data-roles="owner admin"><i data-lucide="activity"></i><span>Recovery</span></a>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
+  <nav class="sticky top-0 z-40 border-b border-slate-200 bg-white/80 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16">
+        <div class="flex items-center gap-3">
+          <div class="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-600 text-white font-bold shadow-lg shadow-indigo-200">
+            K
+          </div>
+          <span class="font-bold text-xl tracking-tight text-slate-900">KaamOS</span>
+        </div>
+
+        <div class="hidden md:flex items-center space-x-1">
+          <a href="/" class="nav-link px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors" data-roles="*">Dashboard</a>
+          <a href="/tickets" class="nav-link px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors" data-roles="*">Jobs</a>
+          <a href="/tickets/new" class="nav-link px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors" data-roles="*">Book a Job</a>
+          <a href="/services" class="nav-link px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors" data-roles="owner">Services</a>
+          <a href="/customers" class="nav-link px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors" data-roles="owner admin">Customers</a>
+          <a href="/payments" class="nav-link px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors" data-roles="owner admin">Payments</a>
+          <a href="/leads" class="nav-link px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors" data-roles="owner admin technician">Lead Manager</a>
+          <a href="/receptionist" class="nav-link px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors" data-roles="*">AI Receptionist</a>
+          <a href="/briefing" class="nav-link px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors" data-roles="owner admin">Briefing</a>
+          <a href="/recovery" class="nav-link px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors" data-roles="owner admin">Recovery</a>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <span class="navbar-user hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-slate-200 bg-slate-50 text-xs font-medium text-slate-500" id="navbarUser">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span id="navbarUserName">You</span>
+          </span>
+          <a href="/login" id="loginLink" class="px-4 py-2 text-sm font-medium text-indigo-600 hover:text-indigo-700 transition-colors">Log in</a>
+          <a href="/register" id="registerLink" class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition-colors shadow-sm shadow-indigo-100">Create account</a>
+          <button id="logoutBtn" class="hidden px-4 py-2 text-sm font-medium text-red-600 hover:text-red-700 transition-colors">Log out</button>
+          <button id="mobileMenuBtn" class="md:hidden p-2 text-slate-500 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition-colors">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+          </button>
+        </div>
       </div>
-      <div class="navbar__actions">
-        <span class="navbar__user" id="navbarUser"></span>
-        <a href="/login" class="btn btn--ghost" id="loginLink">Log in</a>
-        <a href="/register" class="btn btn--primary" id="registerLink">Create account</a>
-        <button class="btn btn--ghost btn--small" id="logoutBtn" style="display:none">Log out</button>
+    </div>
+
+    <!-- Mobile menu -->
+    <div id="mobileMenu" class="hidden md:hidden border-t border-slate-200 bg-white">
+      <div class="px-4 pt-2 pb-3 space-y-1">
+        <a href="/" class="block px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900" data-roles="*">Dashboard</a>
+        <a href="/tickets" class="block px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900" data-roles="*">Jobs</a>
+        <a href="/tickets/new" class="block px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900" data-roles="*">Book a Job</a>
+        <a href="/services" class="block px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900" data-roles="owner">Services</a>
+        <a href="/customers" class="block px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900" data-roles="owner admin">Customers</a>
+        <a href="/payments" class="block px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900" data-roles="owner admin">Payments</a>
+        <a href="/leads" class="block px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900" data-roles="owner admin technician">Lead Manager</a>
+        <a href="/receptionist" class="block px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900" data-roles="*">AI Receptionist</a>
+        <a href="/briefing" class="block px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900" data-roles="owner admin">Briefing</a>
+        <a href="/recovery" class="block px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900" data-roles="owner admin">Recovery</a>
+        <div class="border-t border-slate-200 pt-3 pb-4">
+          <div class="flex items-center gap-2 px-4 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium text-slate-500 mb-2" id="mobileUser">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span id="mobileUserName">You</span>
+          </div>
+          <a href="/login" id="mobileLoginLink" class="block px-4 py-2 rounded-lg text-sm font-medium text-indigo-600 hover:bg-indigo-50">Log in</a>
+          <a href="/register" id="mobileRegisterLink" class="block px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-center text-center hover:bg-indigo-700">Create account</a>
+          <button id="mobileLogoutBtn" class="hidden block w-full px-4 py-2 rounded-lg text-sm font-medium text-red-600 hover:bg-red-50">Log out</button>
+        </div>
       </div>
     </div>
   </nav>
 
-  <main class="container" id="main-content">
+  <main class="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
     {% block content %}{% endblock %}
   </main>
 
-  <footer class="footer">
-    <p>&copy; 2026 KaamOS — AI operations manager for small service businesses.</p>
+  <footer class="border-t border-slate-200 bg-white mt-auto">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <p class="text-xs text-slate-400 text-center">&copy; 2026 KaamOS — AI operations manager for small service businesses.</p>
+    </div>
   </footer>
 
   <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+  <script>
+    // Mobile menu toggle
+    (function () {
+      var btn = document.getElementById('mobileMenuBtn');
+      var menu = document.getElementById('mobileMenu');
+      if (btn && menu) {
+        btn.addEventListener('click', function () {
+          menu.classList.toggle('hidden');
+        });
+      }
+    })();
+  </script>
   {% block scripts %}{% endblock %}
 </body>
 </html>
