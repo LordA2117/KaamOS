@@ -3,7 +3,7 @@
 {% block content %}
 <section class="page">
   <header class="page__header">
-    <h1 class="page__title">Payments</h1>
+    <h1 class="page__title"><i data-lucide="credit-card"></i> Payments</h1>
   </header>
   <div class="grid grid--2">
     <div class="card">
@@ -67,7 +67,7 @@
             const settled = ['paid', 'completed'].includes(String(p.status || '').toLowerCase());
             const actions = settled
               ? ''
-              : `<button class="btn btn--small btn--primary" onclick="markPaid(${p.id})">Mark paid</button> <button class="btn btn--small btn--outline" onclick="followUp(${p.id})">Follow-up</button>`;
+              : `<button class="btn btn--small btn--primary" onclick="markPaid(${p.id})"><i data-lucide="check"></i> Mark paid</button> <button class="btn btn--small btn--outline" onclick="followUp(${p.id})"><i data-lucide="send"></i> Follow-up</button>`;
             return `<tr><td>#${p.id}</td><td>#${p.customer_id}</td><td>#${p.ticket_id}</td><td>${formatDate(
               p.due_date
             )}</td><td>${escapeHtml(p.method)}</td><td><span class="badge badge--${payClass(

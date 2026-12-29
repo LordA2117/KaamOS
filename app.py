@@ -304,6 +304,27 @@ def _find_or_create_customer(phone, name, email=None):
     return user
 
 
+def _find_or_create_customer_record(phone, name, email=None):
+    """Find or create a Customer record for the given phone.
+
+    The ``users`` table holds login accounts, while the ``customers`` table
+    holds the business's customer contacts. This ensures every receptionist
+    booking also creates a customer record.
+    """
+    phone = (phone or "").strip()
+    customer = Customer.query.filter_by(phone=phone).first()
+    if customer is not None:
+        return customer
+    customer = Customer(
+        name=(name or "Customer").strip() or "Customer",
+        phone=phone,
+        email=(email or "").strip() or None,
+    )
+    db.session.add(customer)
+    db.session.flush()
+    return customer
+
+
 def _find_or_create_service(name, service_type="General"):
     """Find a service by name (case-insensitive), creating one when absent."""
     name = (name or "Service").strip()
@@ -483,6 +504,17 @@ def login():
         "token_type": "Bearer",
         "user": _user_json(user),
     })
+
+
+@app.post("/api/auth/logout")
+def logout():
+    """Log out the current user.
+
+    JWT is stateless, so the server cannot revoke the token. The client is
+    responsible for clearing the stored access token. This endpoint exists for
+    API completeness and to give clients a single place to call on sign-out.
+    """
+    return jsonify({"message": "Logged out successfully."})
 
 
 @app.post("/api/auth/register")
@@ -1057,6 +1089,9 @@ def voice_converse():
                 "lead": lead,
             }), 400
         customer = _find_or_create_customer(phone, lead.get("customer_name", ""))
+        _find_or_create_customer_record(
+            phone, lead.get("customer_name", ""), lead.get("email")
+        )
         service = _find_or_create_service(lead.get("service_required", "Service"), "General")
         start = _parse_preferred_time(lead.get("preferred_time", ""))
         try:
@@ -1223,6 +1258,9 @@ def receptionist_book():
         }), 400
 
     customer = _find_or_create_customer(phone, lead.get("customer_name", ""))
+    _find_or_create_customer_record(
+        phone, lead.get("customer_name", ""), lead.get("email")
+    )
     service = _find_or_create_service(lead.get("service_required", "Service"), "General")
 
     start = _parse_preferred_time(lead.get("preferred_time", ""))

@@ -2,6 +2,16 @@
 
 const TOKEN_KEY = 'kaamos_token';
 
+function refreshIcons(root = document) {
+  if (window.lucide && typeof window.lucide.createIcons === 'function') {
+    window.lucide.createIcons({
+      attrs: {
+        'stroke-width': '1.8',
+      },
+    });
+  }
+}
+
 function getToken() {
   return localStorage.getItem(TOKEN_KEY) || '';
 }
@@ -146,11 +156,35 @@ async function renderNav() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  refreshIcons();
+  const iconObserver = new MutationObserver(() => {
+    window.requestAnimationFrame(() => refreshIcons());
+  });
+  iconObserver.observe(document.body, {
+    childList: true,
+    subtree: true,
+  });
   renderNav();
   const toggle = document.querySelector('.navbar__toggle');
   const menu = document.getElementById('navbarMenu');
   if (toggle && menu) {
-    toggle.addEventListener('click', () => menu.classList.toggle('open'));
+    toggle.addEventListener('click', () => {
+      const open = menu.classList.toggle('open');
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    menu.querySelectorAll('a').forEach((link) => {
+      if (link.pathname === location.pathname) {
+        link.classList.add('is-active');
+        link.setAttribute('aria-current', 'page');
+      }
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && menu.classList.contains('open')) {
+        menu.classList.remove('open');
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.focus();
+      }
+    });
   }
   const logoutBtn = document.getElementById('logoutBtn');
   if (logoutBtn) {

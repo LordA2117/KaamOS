@@ -3,37 +3,53 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1220">
+  <meta name="description" content="KaamOS AI operations manager for modern service businesses.">
   <title>{% block title %}KaamOS{% endblock %} — AI Operations Manager</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/tailwind.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
   <nav class="navbar">
     <div class="navbar__inner">
-      <a href="/" class="navbar__brand">KaamOS</a>
-      <button class="navbar__toggle" aria-label="Toggle menu">&#9776;</button>
+      <a href="/" class="navbar__brand" aria-label="KaamOS dashboard">
+        <span class="navbar__brand-mark"><i data-lucide="sparkles" aria-hidden="true"></i></span>
+        <span>KaamOS</span>
+      </a>
+      <button class="navbar__toggle" aria-label="Toggle navigation" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
       <div class="navbar__menu" id="navbarMenu">
-        <a href="/" class="navbar__link" data-roles="*">Dashboard</a>
-        <a href="/tickets" class="navbar__link" data-roles="*">Jobs</a>
-        <a href="/tickets/new" class="navbar__link" data-roles="*">Book a Job</a>
-        <a href="/services" class="navbar__link" data-roles="owner">Services</a>
-        <a href="/customers" class="navbar__link" data-roles="owner admin">Customers</a>
-        <a href="/payments" class="navbar__link" data-roles="owner admin">Payments</a>
-        <a href="/voice" class="navbar__link" data-roles="*">Voice</a>
-        <a href="/leads" class="navbar__link" data-roles="owner admin technician">Lead Manager</a>
-        <a href="/receptionist" class="navbar__link" data-roles="*">Receptionist</a>
-        <a href="/briefing" class="navbar__link" data-roles="owner admin">Briefing</a>
-        <a href="/recovery" class="navbar__link" data-roles="owner admin">Recovery</a>
+        <span class="navbar__menu-label">Workspace</span>
+        <a href="/" class="navbar__link" data-roles="*"><i data-lucide="layout-dashboard"></i><span>Dashboard</span></a>
+        <a href="/tickets" class="navbar__link" data-roles="*"><i data-lucide="clipboard-list"></i><span>Jobs</span></a>
+        <a href="/tickets/new" class="navbar__link" data-roles="*"><i data-lucide="calendar-plus"></i><span>Book a Job</span></a>
+        <span class="navbar__menu-label">Manage</span>
+        <a href="/services" class="navbar__link" data-roles="owner"><i data-lucide="wrench"></i><span>Services</span></a>
+        <a href="/customers" class="navbar__link" data-roles="owner admin"><i data-lucide="users"></i><span>Customers</span></a>
+        <a href="/payments" class="navbar__link" data-roles="owner admin"><i data-lucide="credit-card"></i><span>Payments</span></a>
+        <span class="navbar__menu-label">AI tools</span>
+        <a href="/voice" class="navbar__link" data-roles="*"><i data-lucide="audio-lines"></i><span>Voice</span></a>
+        <a href="/leads" class="navbar__link" data-roles="owner admin technician"><i data-lucide="scan-text"></i><span>Lead Manager</span></a>
+        <a href="/receptionist" class="navbar__link" data-roles="*"><i data-lucide="messages-square"></i><span>Receptionist</span></a>
+        <a href="/briefing" class="navbar__link" data-roles="owner admin"><i data-lucide="sunrise"></i><span>Briefing</span></a>
+        <a href="/recovery" class="navbar__link" data-roles="owner admin"><i data-lucide="activity"></i><span>Recovery</span></a>
       </div>
       <div class="navbar__actions">
         <span class="navbar__user" id="navbarUser"></span>
-        <a href="/login" class="btn btn--outline" id="loginLink">Log in</a>
-        <a href="/register" class="btn" id="registerLink">Create account</a>
-        <button class="btn btn--outline btn--small" id="logoutBtn" style="display:none">Log out</button>
+        <a href="/login" class="btn btn--ghost" id="loginLink">Log in</a>
+        <a href="/register" class="btn btn--primary" id="registerLink">Create account</a>
+        <button class="btn btn--ghost btn--small" id="logoutBtn" style="display:none">Log out</button>
       </div>
     </div>
   </nav>
 
-  <main class="container">
+  <main class="container" id="main-content">
     {% block content %}{% endblock %}
   </main>
 

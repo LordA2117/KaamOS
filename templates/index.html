@@ -3,8 +3,11 @@
 {% block content %}
 <section class="page">
   <header class="page__header">
-    <h1 class="page__title">Dashboard</h1>
-    <p class="page__subtitle">Your service business at a glance.</p>
+    <div>
+      <span class="auth-card__eyebrow">Operations overview</span>
+      <h1 class="page__title">Dashboard</h1>
+      <p class="page__subtitle">Your service business at a glance.</p>
+    </div>
   </header>
 
   <div id="auth-prompt" class="card card--notice">
@@ -41,12 +44,12 @@
         <div class="table-wrap" id="recentTickets"></div>
       </div>
       <div class="card">
-        <h2 class="card__title">Quick actions</h2>
+        <h2 class="card__title"><i data-lucide="zap"></i> Quick actions</h2>
         <div class="quick-actions">
-          <a href="/tickets/new" class="quick-action">📅 Book a Job</a>
-          <a href="/tickets" class="quick-action">📋 View All Jobs</a>
-          <a href="/receptionist" class="quick-action">💬 AI Receptionist</a>
-          <a href="/voice" class="quick-action">🎤 Voice Tools</a>
+          <a href="/tickets/new" class="quick-action"><i data-lucide="calendar-plus"></i><span>Book a Job</span></a>
+          <a href="/tickets" class="quick-action"><i data-lucide="clipboard-list"></i><span>View All Jobs</span></a>
+          <a href="/receptionist" class="quick-action"><i data-lucide="messages-square"></i><span>AI Receptionist</span></a>
+          <a href="/voice" class="quick-action"><i data-lucide="audio-lines"></i><span>Voice Tools</span></a>
         </div>
       </div>
     </div>
