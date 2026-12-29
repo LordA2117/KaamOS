@@ -72,8 +72,15 @@ ALL_ROLES = tuple(UserRole)
 # ---------------------------------------------------------------------------
 # Voice recording upload storage (short-lived server-side cache)
 # ---------------------------------------------------------------------------
-UPLOAD_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "instance", "voice_uploads")
-os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+# NOTE: On serverless platforms (Vercel), the app directory is read-only and only
+# /tmp is writable. These uploads are short-lived (5-min TTL), so /tmp is safe.
+_UPLOAD_LOCAL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "instance", "voice_uploads")
+try:
+    os.makedirs(_UPLOAD_LOCAL, exist_ok=True)
+    UPLOAD_FOLDER = _UPLOAD_LOCAL
+except OSError:
+    UPLOAD_FOLDER = "/tmp/kaamos_voice_uploads"
+    os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 UPLOAD_TTL = timedelta(minutes=5)
 
 _uploads_lock = __import__("threading").Lock()
