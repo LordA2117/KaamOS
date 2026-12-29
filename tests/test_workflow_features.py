@@ -103,6 +103,11 @@ class WorkflowFeatureTests(unittest.TestCase):
             200,
         )
 
+    def test_voice_page_route_is_available(self):
+        page = self.client.get("/voice")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(b"Voice tools", page.data)
+
     def test_payment_endpoints_record_track_and_link_payment(self):
         customer_user_id, customer_id, service_id = self._records()
         with app.app_context():

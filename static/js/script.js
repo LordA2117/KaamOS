@@ -2,6 +2,16 @@
 
 const TOKEN_KEY = 'kaamos_token';
 
+function refreshIcons(root = document) {
+  if (window.lucide && typeof window.lucide.createIcons === 'function') {
+    window.lucide.createIcons({
+      attrs: {
+        'stroke-width': '1.8',
+      },
+    });
+  }
+}
+
 function getToken() {
   return localStorage.getItem(TOKEN_KEY) || '';
 }
@@ -181,6 +191,14 @@ async function doLogout() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  refreshIcons();
+  const iconObserver = new MutationObserver(() => {
+    window.requestAnimationFrame(() => refreshIcons());
+  });
+  iconObserver.observe(document.body, {
+    childList: true,
+    subtree: true,
+  });
   renderNav();
 
   const btn = document.getElementById('mobileMenuBtn');
