@@ -24,6 +24,12 @@
           </select>
         </div>
         <div class="form__group">
+          <label class="form__label">Equipment</label>
+          <select name="equipment_id" class="form__control" id="equipmentSelect">
+            <option value="">Loading equipment…</option>
+          </select>
+        </div>
+        <div class="form__group">
           <label class="form__label">Technician (user ID)</label>
           <input type="number" name="technician_id" class="form__control" placeholder="e.g. 3">
         </div>
@@ -41,12 +47,80 @@
       </form>
       <div id="updateError" class="notice notice--error" style="display:none"></div>
     </div>
+    <div class="card" style="grid-column: 1 / -1">
+      <h2 class="card__title">Equipment service history</h2>
+      <div id="equipmentHistory"><p class="muted">Loading history…</p></div>
+      <form id="historyForm" novalidate>
+        <h3 class="card__title">Add service record</h3>
+        <div class="form__group">
+          <label class="form__label">Event type</label>
+          <input type="text" name="event_type" class="form__control" required placeholder="Repair, inspection, maintenance">
+        </div>
+        <div class="form__group">
+          <label class="form__label">Work performed</label>
+          <textarea name="event_description" class="form__control" rows="2"></textarea>
+        </div>
+        <div class="form__group">
+          <label class="form__label">Parts replaced</label>
+          <textarea name="parts_replaced" class="form__control" rows="2"></textarea>
+        </div>
+        <div class="form__group">
+          <label class="form__label">Condition after service</label>
+          <input type="text" name="condition_after" class="form__control">
+        </div>
+        <button type="submit" class="btn btn--outline">Add service record</button>
+      </form>
+      <div id="historyError" class="notice notice--error" style="display:none"></div>
+    </div>
   </div>
 </section>
 {% endblock %}
 {% block scripts %}
 <script>
   const ticketId = {{ ticket_id }};
+  let currentEquipmentId = null;
+
+  async function loadEquipmentOptions(selectedId) {
+    const select = document.getElementById('equipmentSelect');
+    const res = await api('/api/equipment');
+    if (!res.ok) {
+      select.innerHTML = '<option value="">Equipment unavailable</option>';
+      return;
+    }
+    select.innerHTML =
+      '<option value="">No equipment linked</option>' +
+      res.data
+        .map((item) => `<option value="${item.id}">#${item.id} — ${escapeHtml(item.name)} (${escapeHtml(item.serial_number)})</option>`)
+        .join('');
+    select.value = selectedId ? String(selectedId) : '';
+  }
+
+  async function loadEquipmentHistory(equipmentId) {
+    const wrap = document.getElementById('equipmentHistory');
+    currentEquipmentId = equipmentId || null;
+    if (!equipmentId) {
+      wrap.innerHTML = '<p class="muted">No equipment is linked to this job.</p>';
+      return;
+    }
+    const res = await api('/api/equipment/' + equipmentId + '/history');
+    if (!res.ok) {
+      wrap.innerHTML = `<p class="notice notice--error">${escapeHtml(res.data.error || 'Could not load service history.')}</p>`;
+      return;
+    }
+    if (!res.data.length) {
+      wrap.innerHTML = '<p class="muted">No previous service records for this equipment.</p>';
+      return;
+    }
+    wrap.innerHTML =
+      '<table class="table"><thead><tr><th>Date / event</th><th>Work performed</th><th>Parts</th><th>Condition</th></tr></thead><tbody>' +
+      res.data
+        .map(
+          (event) =>
+            `<tr><td>${formatDateTime(event.event_date)}<br>${escapeHtml(event.event_type)}</td><td>${escapeHtml(event.event_description || '—')}</td><td>${escapeHtml(event.parts_replaced || '—')}</td><td>${escapeHtml(event.condition_after || '—')}</td></tr>`
+        )
+        .join('') +
+      '</tbody></table>';
+  }
 
   async function loadTicket() {
     const res = await api('/api/tickets/' + ticketId);
@@ -56,6 +130,12 @@
       return;
     }
     const t = res.data;
+    await loadEquipmentOptions(t.equipment_id);
+    const form = document.getElementById('updateForm');
+    form.status.value = t.status || 'new';
+    form.technician_id.value = t.technician_id || '';
+    form.description.value = t.description || '';
+    form.customer_feedback.value = t.customer_feedback || '';
     wrap.innerHTML =
       '<table class="table table--plain">' +
       '<tr><th>Customer</th><td>#' +
@@ -89,6 +169,7 @@
         ? '<tr><th>Feedback</th><td>' + escapeHtml(t.customer_feedback) + '</td></tr>'
         : '') +
       '</table>';
+    await loadEquipmentHistory(t.equipment_id);
   }
 
   document.getElementById('updateForm').addEventListener('submit', async (e) => {
@@ -103,6 +184,9 @@
     if (form.technician_id.value) {
       body.technician_id = parseInt(form.technician_id.value, 10);
     }
+    if (form.equipment_id.value) {
+      body.equipment_id = parseInt(form.equipment_id.value, 10);
+    }
     if (form.description.value) {
       body.description = form.description.value;
     }
@@ -115,6 +199,36 @@
       loadTicket();
     } else {
       error.textContent = res.data.error || 'Update failed.';
+      error.style.display = '';
+    }
+  });
+
+  document.getElementById('historyForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const error = document.getElementById('historyError');
+    error.style.display = 'none';
+    if (!currentEquipmentId) {
+      error.textContent = 'Link equipment to this job before adding a service record.';
+      error.style.display = '';
+      return;
+    }
+    const res = await api('/api/equipment/' + currentEquipmentId + '/history', {
+      method: 'POST',
+      body: {
+        ticket_id: ticketId,
+        event_type: form.event_type.value,
+        event_description: form.event_description.value || null,
+        parts_replaced: form.parts_replaced.value || null,
+        condition_after: form.condition_after.value || null,
+      },
+    });
+    if (res.ok) {
+      form.reset();
+      showNotice('Service record added.');
+      loadEquipmentHistory(currentEquipmentId);
+    } else {
+      error.textContent = res.data.error || 'Could not add service record.';
       error.style.display = '';
     }
   });

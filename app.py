@@ -2,17 +2,16 @@ import math
 import os
 import secrets
 import uuid
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from functools import wraps
 
 import click
-from flask import Flask, g, jsonify, redirect, render_template, request, send_file
+from flask import Flask, g, jsonify, render_template, request, send_file
 from flask_jwt_extended import (
     JWTManager,
     create_access_token,
     get_jwt_identity,
     jwt_required,
-    verify_jwt_in_request,
 )
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
@@ -23,6 +22,7 @@ from dotenv import load_dotenv
 from models import (
     Customer,
     Equipment,
+    EquipmentHistory,
     Payment,
     Service,
     Ticket,
@@ -36,10 +36,16 @@ from utils.business import (
     draft_payment_follow_up,
     extract_lead_details,
     find_stalled_jobs_and_payments,
+    summarize_service_issue,
     voice_note_to_invoice_fields,
 )
 from utils.text import chat_completion
-from utils.voice import speak_text, transcribe_audio
+from utils.voice import (
+    TranscriptionError,
+    TranscriptionTimeoutError,
+    speak_text,
+    transcribe_audio,
+)
 
 load_dotenv()
 
@@ -210,6 +216,52 @@ def _payment_json(payment):
     }
 
 
+def _equipment_json(equipment):
+    return {
+        "id": equipment.id,
+        "name": equipment.name,
+        "serial_number": equipment.serial_number,
+        "brand": equipment.brand,
+        "installation_date": (
+            equipment.installation_date.isoformat()
+            if equipment.installation_date
+            else None
+        ),
+        "warranty_expiry": (
+            equipment.warranty_expiry.isoformat()
+            if equipment.warranty_expiry
+            else None
+        ),
+        "category": equipment.category,
+        "customer_id": equipment.customer_id,
+    }
+
+
+def _equipment_history_json(event):
+    return {
+        "id": event.id,
+        "equipment_id": event.equipment_id,
+        "ticket_id": event.ticket_id,
+        "event_type": event.event_type,
+        "event_description": event.event_description,
+        "event_date": event.event_date.isoformat(),
+        "performed_by": event.performed_by,
+        "parts_replaced": event.parts_replaced,
+        "condition_after": event.condition_after,
+        "voice_transcript": event.voice_transcript,
+    }
+
+
+def _lead_issue_description(lead, transcript, language_code):
+    description = lead.get("issue_description")
+    if isinstance(description, str) and description.strip():
+        normalized_description = " ".join(description.split()).casefold()
+        normalized_transcript = " ".join(transcript.split()).casefold()
+        if normalized_description != normalized_transcript:
+            return description.strip()
+    return summarize_service_issue(transcript, language_code=language_code)
+
+
 def _user_json(user):
     return {
         "id": user.id,
@@ -371,10 +423,6 @@ def ticket_page(ticket_id):
 
 @app.get("/services")
 def services_page():
-    verify_jwt_in_request(optional=True)
-    user = _request_user()
-    if user is None or user.role != UserRole.OWNER:
-        return redirect("/login")
     return render_template("services.html")
 
 
@@ -720,6 +768,7 @@ def update_ticket(ticket_id):
     ticket = db.session.get(Ticket, ticket_id)
     if ticket is None:
         return jsonify({"error": "Ticket was not found."}), 404
+    previous_status = ticket.status
     user = g.current_user
     technician_user = user.role == UserRole.TECHNICIAN
     customer_user = user.role == UserRole.CUSTOMER
@@ -793,6 +842,25 @@ def update_ticket(ticket_id):
     except (ValueError, TypeError) as exc:
         return jsonify({"error": str(exc)}), 400
 
+    if (
+        previous_status != TicketStatus.COMPLETED
+        and ticket.status == TicketStatus.COMPLETED
+        and ticket.equipment_id is not None
+        and EquipmentHistory.query.filter_by(
+            ticket_id=ticket.id,
+            equipment_id=ticket.equipment_id,
+        ).first()
+        is None
+    ):
+        db.session.add(
+            EquipmentHistory(
+                equipment_id=ticket.equipment_id,
+                ticket_id=ticket.id,
+                event_type="service_completed",
+                event_description=ticket.description,
+                performed_by=user.id,
+            )
+        )
     db.session.commit()
     return jsonify(_ticket_json(ticket))
 
@@ -841,6 +909,10 @@ def transcribe_voice():
             language_code=language_code,
             mode=mode,
         )
+    except TranscriptionTimeoutError as exc:
+        return jsonify({"error": str(exc)}), 504
+    except TranscriptionError as exc:
+        return jsonify({"error": str(exc)}), 502
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     return jsonify(result)
@@ -954,7 +1026,14 @@ def voice_converse():
     # 1. Transcribe with auto-detected language.
     try:
         transcription = transcribe_audio(audio_bytes, language_code="unknown", mode="codemix")
+    except TranscriptionTimeoutError as exc:
+        _delete_upload(file_id) if file_id else None
+        return jsonify({"error": str(exc)}), 504
+    except TranscriptionError as exc:
+        _delete_upload(file_id) if file_id else None
+        return jsonify({"error": str(exc)}), 502
     except ValueError as exc:
+        _delete_upload(file_id) if file_id else None
         return jsonify({"error": str(exc)}), 400
     transcript = transcription.get("text") or transcription.get("transcript") or ""
     detected_lang = transcription.get("language_code") or language_code or "auto"
@@ -989,7 +1068,7 @@ def voice_converse():
             service_id=service.id,
             start_date_time=start or datetime.utcnow(),
             status=status,
-            description=lead.get("issue_description") or transcript,
+            description=_lead_issue_description(lead, transcript, detected_lang),
         )
         db.session.add(ticket)
         try:
@@ -1158,7 +1237,7 @@ def receptionist_book():
         service_id=service.id,
         start_date_time=start or datetime.utcnow(),
         status=status,
-        description=lead.get("issue_description") or message.strip(),
+        description=_lead_issue_description(lead, message.strip(), language_code),
     )
     db.session.add(ticket)
     try:
@@ -1283,11 +1362,36 @@ def create_payment():
     )
     db.session.add(payment)
     try:
+        db.session.flush()
+        ticket.payment_id = payment.id
         db.session.commit()
     except IntegrityError:
         db.session.rollback()
         return jsonify({"error": "A payment already exists for that ticket."}), 409
     return jsonify(_payment_json(payment)), 201
+
+
+@app.patch("/api/payments/<int:payment_id>")
+@roles_required(*STAFF_ROLES)
+def update_payment(payment_id):
+    body = _json_body()
+    if body is None:
+        return _bad_json()
+    if set(body) != {"status"}:
+        return jsonify({"error": "Only the payment status can be updated."}), 400
+    status = body.get("status")
+    if not isinstance(status, str) or status.strip().lower() not in {
+        "pending",
+        "paid",
+        "completed",
+    }:
+        return jsonify({"error": "status must be pending, paid, or completed."}), 400
+    payment = db.session.get(Payment, payment_id)
+    if payment is None:
+        return jsonify({"error": "Payment was not found."}), 404
+    payment.status = status.strip().lower()
+    db.session.commit()
+    return jsonify(_payment_json(payment))
 
 
 @app.post("/api/payments/<int:payment_id>/follow-up")
@@ -1348,8 +1452,93 @@ def recovery():
     return jsonify(find_stalled_jobs_and_payments(tickets, payments))
 
 
+@app.get("/api/equipment")
+@roles_required(*ALL_ROLES)
+def list_equipment():
+    query = Equipment.query
+    if g.current_user.role == UserRole.TECHNICIAN:
+        query = (
+            query.join(Ticket, Ticket.equipment_id == Equipment.id)
+            .filter(Ticket.technician_id == g.current_user.id)
+            .distinct()
+        )
+    elif g.current_user.role == UserRole.CUSTOMER:
+        customer = Customer.query.filter_by(phone=g.current_user.phone).first()
+        if customer is None:
+            return jsonify([])
+        query = query.filter_by(customer_id=customer.id)
+    return jsonify([
+        _equipment_json(equipment)
+        for equipment in query.order_by(Equipment.name, Equipment.id).all()
+    ])
+
+
+@app.post("/api/equipment")
+@roles_required(*STAFF_ROLES)
+def create_equipment():
+    body = _json_body()
+    if body is None:
+        return _bad_json()
+    name = body.get("name")
+    serial_number = body.get("serial_number")
+    brand = body.get("brand")
+    category = body.get("category")
+    for field, value in (
+        ("name", name),
+        ("serial_number", serial_number),
+        ("brand", brand),
+    ):
+        if not isinstance(value, str) or not value.strip() or len(value.strip()) > 100:
+            return jsonify({
+                "error": f"{field} must be a non-empty string of at most 100 characters."
+            }), 400
+    if category is not None and (
+        not isinstance(category, str) or len(category.strip()) > 100
+    ):
+        return jsonify({"error": "category must be a string of at most 100 characters."}), 400
+
+    customer_id = body.get("customer_id")
+    if customer_id is not None:
+        try:
+            customer_id = int(customer_id)
+        except (TypeError, ValueError):
+            return jsonify({"error": "customer_id must be an integer or null."}), 400
+        if db.session.get(Customer, customer_id) is None:
+            return jsonify({"error": "Customer was not found."}), 404
+    try:
+        installation_date = (
+            _parse_date(body["installation_date"], "installation_date")
+            if body.get("installation_date") is not None
+            else None
+        )
+        warranty_expiry = (
+            _parse_date(body["warranty_expiry"], "warranty_expiry")
+            if body.get("warranty_expiry") is not None
+            else None
+        )
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+    equipment = Equipment(
+        name=name.strip(),
+        serial_number=serial_number.strip(),
+        brand=brand.strip(),
+        category=category.strip() or None if category is not None else None,
+        customer_id=customer_id,
+        installation_date=installation_date,
+        warranty_expiry=warranty_expiry,
+    )
+    db.session.add(equipment)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"error": "An equipment record with that serial number already exists."}), 409
+    return jsonify(_equipment_json(equipment)), 201
+
+
 @app.get("/api/equipment/<int:equipment_id>/history")
-@roles_required(UserRole.OWNER, UserRole.ADMIN, UserRole.TECHNICIAN)
+@roles_required(*ALL_ROLES)
 def equipment_history(equipment_id):
     equipment = db.session.get(Equipment, equipment_id)
     if equipment is None:
@@ -1361,21 +1550,83 @@ def equipment_history(equipment_id):
         ).first()
         if assigned_ticket is None:
             return jsonify({"error": "You are not assigned to this equipment."}), 403
-    return jsonify([
-        {
-            "id": event.id,
-            "equipment_id": event.equipment_id,
-            "ticket_id": event.ticket_id,
-            "event_type": event.event_type,
-            "event_description": event.event_description,
-            "event_date": event.event_date.isoformat(),
-            "performed_by": event.performed_by,
-            "parts_replaced": event.parts_replaced,
-            "condition_after": event.condition_after,
-            "voice_transcript": event.voice_transcript,
-        }
-        for event in equipment.history
-    ])
+    elif g.current_user.role == UserRole.CUSTOMER:
+        customer = Customer.query.filter_by(phone=g.current_user.phone).first()
+        owns_equipment = customer is not None and equipment.customer_id == customer.id
+        has_own_ticket = Ticket.query.filter_by(
+            equipment_id=equipment_id,
+            customer_id=g.current_user.id,
+        ).first() is not None
+        if not owns_equipment and not has_own_ticket:
+            return jsonify({"error": "You are not allowed to view this equipment history."}), 403
+    return jsonify([_equipment_history_json(event) for event in equipment.history])
+
+
+@app.post("/api/equipment/<int:equipment_id>/history")
+@roles_required(UserRole.OWNER, UserRole.ADMIN, UserRole.TECHNICIAN)
+def create_equipment_history(equipment_id):
+    body = _json_body()
+    if body is None:
+        return _bad_json()
+    equipment = db.session.get(Equipment, equipment_id)
+    if equipment is None:
+        return jsonify({"error": "Equipment was not found."}), 404
+
+    event_type = body.get("event_type")
+    if not isinstance(event_type, str) or not event_type.strip() or len(event_type.strip()) > 50:
+        return jsonify({"error": "event_type must be a non-empty string of at most 50 characters."}), 400
+    ticket_id = body.get("ticket_id")
+    ticket = None
+    if ticket_id is not None:
+        try:
+            ticket_id = int(ticket_id)
+        except (TypeError, ValueError):
+            return jsonify({"error": "ticket_id must be an integer or null."}), 400
+        ticket = db.session.get(Ticket, ticket_id)
+        if ticket is None:
+            return jsonify({"error": "Ticket was not found."}), 404
+        if ticket.equipment_id != equipment_id:
+            return jsonify({"error": "Ticket is not linked to this equipment."}), 400
+    if (
+        g.current_user.role == UserRole.TECHNICIAN
+        and (ticket is None or ticket.technician_id != g.current_user.id)
+    ):
+        return jsonify({"error": "You may only record history for equipment on your assigned tickets."}), 403
+
+    text_fields = {
+        "event_description": None,
+        "parts_replaced": None,
+        "condition_after": 100,
+        "voice_transcript": None,
+    }
+    values = {}
+    for field, max_length in text_fields.items():
+        value = body.get(field)
+        if value is not None and not isinstance(value, str):
+            return jsonify({"error": f"{field} must be a string or null."}), 400
+        if value is not None and max_length is not None and len(value) > max_length:
+            return jsonify({"error": f"{field} must be at most {max_length} characters."}), 400
+        values[field] = value.strip() if isinstance(value, str) else None
+    try:
+        event_date = (
+            _parse_datetime(body["event_date"], "event_date")
+            if body.get("event_date") is not None
+            else datetime.now(timezone.utc).replace(tzinfo=None)
+        )
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+    event = EquipmentHistory(
+        equipment_id=equipment_id,
+        ticket_id=ticket.id if ticket else None,
+        event_type=event_type.strip(),
+        event_date=event_date,
+        performed_by=g.current_user.id,
+        **values,
+    )
+    db.session.add(event)
+    db.session.commit()
+    return jsonify(_equipment_history_json(event)), 201
 
 
 DEFAULT_OWNER_EMAIL = os.getenv("OWNER_DEFAULT_EMAIL", "owner@kaamos.local")

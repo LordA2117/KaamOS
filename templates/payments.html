@@ -63,12 +63,17 @@
       '<table class="table"><thead><tr><th>#</th><th>Customer</th><th>Ticket</th><th>Due</th><th>Method</th><th>Status</th><th>Amount</th><th></th></tr></thead><tbody>' +
       res.data
         .map(
-          (p) =>
-            `<tr><td>#${p.id}</td><td>#${p.customer_id}</td><td>#${p.ticket_id}</td><td>${formatDate(
+          (p) => {
+            const settled = ['paid', 'completed'].includes(String(p.status || '').toLowerCase());
+            const actions = settled
+              ? ''
+              : `<button class="btn btn--small btn--primary" onclick="markPaid(${p.id})">Mark paid</button> <button class="btn btn--small btn--outline" onclick="followUp(${p.id})">Follow-up</button>`;
+            return `<tr><td>#${p.id}</td><td>#${p.customer_id}</td><td>#${p.ticket_id}</td><td>${formatDate(
               p.due_date
             )}</td><td>${escapeHtml(p.method)}</td><td><span class="badge badge--${payClass(
               p.status
-            )}">${escapeHtml(p.status)}</span></td><td>₹${Number(p.amount || 0).toFixed(2)}</td><td><button class="btn btn--small btn--outline" onclick="followUp(${p.id})">Follow-up</button></td></tr>`
+            )}">${escapeHtml(p.status)}</span></td><td>₹${Number(p.amount || 0).toFixed(2)}</td><td>${actions}</td></tr>`;
+          }
         )
         .join('') +
       '</tbody></table>';
@@ -99,6 +104,19 @@
       error.style.display = '';
     }
   });
+
+  window.markPaid = async (paymentId) => {
+    const res = await api('/api/payments/' + paymentId, {
+      method: 'PATCH',
+      body: { status: 'paid' },
+    });
+    if (res.ok) {
+      showNotice('Payment marked paid.');
+      loadPayments();
+    } else {
+      showNotice(res.data.error || 'Could not update payment.', 'error');
+    }
+  };
 
   window.followUp = async (paymentId) => {
     const lang = prompt('Language code (e.g. hi-IN, en-IN, kn-IN, ta-IN):', 'hi-IN');

@@ -10,11 +10,98 @@ Built on Sarvam Dictate (STT, <= ~30 s clips) and Sarvam Bulbul (TTS).
 
 from __future__ import annotations
 
+import logging
+import time
 from typing import Optional, Union
 
 from sarvamai.core import File
+from sarvamai.core.api_error import ApiError
+from sarvamai.errors.bad_request_error import BadRequestError
 
 from . import DEFAULT_LANGUAGE, get_client, normalize_language_code
+
+_TRANSCRIPTION_JOB_TIMEOUT_SECONDS = 300
+_TRANSCRIPTION_JOB_POLL_SECONDS = 5
+_logger = logging.getLogger(__name__)
+
+
+class TranscriptionError(Exception):
+    """A speech-to-text provider job failed."""
+
+
+class TranscriptionTimeoutError(TranscriptionError):
+    """A speech-to-text provider job did not finish in time."""
+
+
+def _api_error_message(error: ApiError) -> str:
+    body = error.body
+    details = body.get("error") if isinstance(body, dict) else None
+    if isinstance(details, dict) and isinstance(details.get("message"), str):
+        return details["message"]
+    return "Speech transcription failed."
+
+
+def _is_clip_too_long(error: BadRequestError) -> bool:
+    body = error.body
+    details = body.get("error") if isinstance(body, dict) else None
+    message = details.get("message", "") if isinstance(details, dict) else ""
+    return isinstance(message, str) and "30 s limit" in message and "as a job" in message
+
+
+def _transcribe_long_audio(client, audio, language_code, mode) -> dict:
+    try:
+        created = client.dictate.jobs.create(
+            file=audio,
+            language_code=language_code,
+            mode=mode,
+        )
+    except ApiError as exc:
+        raise TranscriptionError(_api_error_message(exc)) from exc
+
+    job_id = created.job_id
+    deadline = time.monotonic() + _TRANSCRIPTION_JOB_TIMEOUT_SECONDS
+    terminal = False
+    try:
+        while True:
+            try:
+                job = client.dictate.jobs.get(job_id)
+            except ApiError as exc:
+                raise TranscriptionError(_api_error_message(exc)) from exc
+
+            if job.job_state in {"Completed", "Failed"}:
+                terminal = True
+                break
+            if time.monotonic() >= deadline:
+                raise TranscriptionTimeoutError(
+                    "Long-audio transcription is still processing. Please retry."
+                )
+            time.sleep(_TRANSCRIPTION_JOB_POLL_SECONDS)
+
+        if job.job_state == "Failed":
+            message = getattr(job.error, "message", None) if job.error else None
+            raise TranscriptionError(message or "Long-audio transcription failed.")
+        if job.result is None:
+            raise TranscriptionError("Transcription completed without a result.")
+
+        result = job.result
+        return {
+            "transcript": result.transcript,
+            "text": result.text,
+            "language_code": result.language_code or language_code,
+            "mode": mode,
+            "degraded": result.degraded,
+            "output": result.output,
+        }
+    finally:
+        if terminal:
+            try:
+                client.dictate.jobs.delete(job_id)
+            except ApiError as exc:
+                _logger.warning(
+                    "Could not delete completed Dictate job %s: %s",
+                    job_id,
+                    _api_error_message(exc),
+                )
 
 
 def transcribe_audio(
@@ -23,7 +110,7 @@ def transcribe_audio(
     language_code: str = DEFAULT_LANGUAGE,
     mode: str = "codemix",
 ) -> dict:
-    """Transcribe a short voice recording with Sarvam Dictate.
+    """Transcribe audio with Sarvam Dictate, using jobs for clips over 30 s.
 
     Parameters
     ----------
@@ -46,8 +133,12 @@ def transcribe_audio(
 
     Raises
     ------
+    TranscriptionError
+    If the provider's long-audio job fails.
+    TranscriptionTimeoutError
+    If the long-audio job does not finish within five minutes.
     sarvamai.errors.ApiError
-        If the SARVAM_API_KEY is missing or the request fails.
+    If the SARVAM_API_KEY is missing.
     ValueError
         If ``audio`` is empty.
     """
@@ -57,11 +148,23 @@ def transcribe_audio(
     client = get_client()
     resolved_language = normalize_language_code(language_code)
 
-    response = client.dictate.transcribe(
-        file=audio,
-        language_code=resolved_language,
-        mode=mode,
-    )
+    try:
+        response = client.dictate.transcribe(
+            file=audio,
+            language_code=resolved_language,
+            mode=mode,
+        )
+    except BadRequestError as exc:
+        if _is_clip_too_long(exc):
+            return _transcribe_long_audio(
+                client,
+                audio,
+                resolved_language,
+                mode,
+            )
+        raise ValueError(_api_error_message(exc)) from exc
+    except ApiError as exc:
+        raise TranscriptionError(_api_error_message(exc)) from exc
 
     return {
         "transcript": response.transcript,
@@ -146,6 +249,8 @@ def save_spoken_audio(audio_response, filename: str) -> str:
 
 __all__ = [
     "transcribe_audio",
+    "TranscriptionError",
+    "TranscriptionTimeoutError",
     "speak_text",
     "save_spoken_audio",
 ]

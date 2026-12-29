@@ -97,8 +97,12 @@ function escapeHtml(text) {
 }
 
 /* Rebuild the navigation based on the signed-in user's role. */
-function renderNav() {
-  const user = currentUser();
+async function renderNav() {
+  let user = currentUser();
+  if (getToken() && (!user || !user.role)) {
+    const res = await api('/api/auth/me');
+    user = res.ok ? res.data : null;
+  }
   const loginLink = document.getElementById('loginLink');
   const registerLink = document.getElementById('registerLink');
   const logoutBtn = document.getElementById('logoutBtn');
