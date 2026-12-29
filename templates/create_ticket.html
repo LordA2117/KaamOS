@@ -19,6 +19,32 @@
         </select>
       </div>
       <div class="form__group">
+        <label class="form__label">Equipment (optional)</label>
+        <select name="equipment_id" class="form__control" id="equipmentSelect">
+          <option value="">No equipment linked</option>
+        </select>
+      </div>
+      <details class="form__group">
+        <summary>Add equipment record</summary>
+        <div class="form__group">
+          <label class="form__label">Product name</label>
+          <input type="text" id="equipmentName" class="form__control">
+        </div>
+        <div class="form__group">
+          <label class="form__label">Serial number</label>
+          <input type="text" id="equipmentSerial" class="form__control">
+        </div>
+        <div class="form__group">
+          <label class="form__label">Brand</label>
+          <input type="text" id="equipmentBrand" class="form__control">
+        </div>
+        <div class="form__group">
+          <label class="form__label">Category</label>
+          <input type="text" id="equipmentCategory" class="form__control">
+        </div>
+        <button type="button" class="btn btn--outline" id="addEquipmentButton">Add equipment</button>
+      </details>
+      <div class="form__group">
         <label class="form__label">Start date &amp; time</label>
         <input type="datetime-local" name="start_date_time" class="form__control">
       </div>
@@ -44,9 +70,14 @@
 {% block scripts %}
 <script>
   async function loadOptions() {
-    const [usersRes, servicesRes] = await Promise.all([api('/api/users'), api('/api/services')]);
+    const [usersRes, servicesRes, equipmentRes] = await Promise.all([
+      api('/api/users'),
+      api('/api/services'),
+      api('/api/equipment'),
+    ]);
     const customerSelect = document.getElementById('customerSelect');
     const serviceSelect = document.getElementById('serviceSelect');
+    const equipmentSelect = document.getElementById('equipmentSelect');
     if (usersRes.ok) {
       customerSelect.innerHTML =
         usersRes.data
@@ -60,7 +91,39 @@
           .map((s) => `<option value="${s.id}">${escapeHtml(s.name)} — ${escapeHtml(s.type)}</option>`)
           .join('') || '<option value="">No services found</option>';
     }
+    if (equipmentRes.ok) {
+      equipmentSelect.innerHTML =
+        '<option value="">No equipment linked</option>' +
+        equipmentRes.data
+          .map((item) => `<option value="${item.id}">#${item.id} — ${escapeHtml(item.name)} (${escapeHtml(item.serial_number)})</option>`)
+          .join('');
+    }
   }
+
+  document.getElementById('addEquipmentButton').addEventListener('click', async () => {
+    const error = document.getElementById('ticketError');
+    error.style.display = 'none';
+    const res = await api('/api/equipment', {
+      method: 'POST',
+      body: {
+        name: document.getElementById('equipmentName').value,
+        serial_number: document.getElementById('equipmentSerial').value,
+        brand: document.getElementById('equipmentBrand').value,
+        category: document.getElementById('equipmentCategory').value || null,
+      },
+    });
+    if (!res.ok) {
+      error.textContent = res.data.error || 'Could not add equipment.';
+      error.style.display = '';
+      return;
+    }
+    const option = document.createElement('option');
+    option.value = res.data.id;
+    option.textContent = `#${res.data.id} — ${res.data.name} (${res.data.serial_number})`;
+    document.getElementById('equipmentSelect').append(option);
+    document.getElementById('equipmentSelect').value = String(res.data.id);
+    showNotice('Equipment record added.');
+  });
 
   document.getElementById('ticketForm').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -75,6 +138,9 @@
     };
     if (form.start_date_time.value) {
       body.start_date_time = form.start_date_time.value;
+    }
+    if (form.equipment_id.value) {
+      body.equipment_id = parseInt(form.equipment_id.value, 10);
     }
     const res = await api('/api/tickets', { method: 'POST', body });
     if (res.ok) {

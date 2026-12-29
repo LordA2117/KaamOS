@@ -59,21 +59,30 @@ The Flask app serves the dashboard at `/` and provides JSON endpoints:
 | `GET, POST /api/tickets` | List or schedule jobs; list accepts `customer_id` and `status` filters |
 | `GET, PATCH /api/tickets/<ticket_id>` | Read or update a job's status, technician, schedule, equipment, or feedback |
 | `POST /api/receptionist/respond` | Draft a localized reply to a customer inquiry |
+| `POST /api/voice/converse` | Transcribe audio and reply or book a job |
 | `POST /api/leads/extract` | Extract lead details from a transcript using Sarvam |
 | `POST /api/voice/transcribe` | Transcribe an uploaded audio file; send multipart field `audio` |
 | `POST /api/voice/invoice` | Structure a technician voice-note transcript into invoice fields |
 | `POST /api/voice/speak` | Convert text to speech; returns base64 audio chunks |
 | `GET, POST /api/payments` | List or record payments |
+| `PATCH /api/payments/<payment_id>` | Update a payment's status |
 | `POST /api/payments/<payment_id>/follow-up` | Draft a localized reminder for an unpaid payment |
 | `GET /api/briefing` | Generate a daily briefing; optional `date` and `language_code` query parameters |
 | `GET /api/recovery` | Find stalled jobs and overdue payments |
-| `GET /api/equipment/<equipment_id>/history` | Read a piece of equipment's service history |
+| `GET, POST /api/equipment` | List equipment or create an equipment record |
+| `GET, POST /api/equipment/<equipment_id>/history` | Read or add service-history records |
 
 Send JSON request bodies with `Content-Type: application/json`, except for audio
 transcription, which uses `multipart/form-data`. Ticket `customer_id` values
 refer to `users.id` with the customer role; payment `customer_id` values refer
 to the separate `customers` table. Ticket creation also requires an existing
-service.
+service. Linking equipment to a completed ticket records a service-history
+event; authorized staff can also add a manual history record. The ticket detail
+page displays the linked equipment's previous service records.
+
+Voice transcription uses Sarvam Dictate's short-clip endpoint first and
+automatically switches to its job API for recordings longer than 30 seconds
+(up to one hour). The request waits up to five minutes for that job to finish.
 
 ## Authentication and roles
 

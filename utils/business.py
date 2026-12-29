@@ -115,7 +115,11 @@ def extract_lead_details(
         "customer_name (name), phone (phone number), service_required (service "
         "requested), locality (address/location), preferred_time, "
         "contact_details, issue_description, suggested_status ('new' or "
-        "'created'). Omit unknown fields as empty strings."
+        "'created'). Write issue_description as a concise technician-ready "
+        "summary, not a verbatim copy of the conversation. Include the "
+        "reported symptom and requested work, omit greetings/contact details, "
+        "and do not add facts that were not stated. Keep it in the customer's "
+        "language. Omit unknown fields as empty strings."
     )
     user_prompt = (
         f"Language: {resolved_language}\nTranscript:\n\"\"\"{transcript}\"\"\""
@@ -138,6 +142,39 @@ def extract_lead_details(
         "issue_description": transcript,
         "suggested_status": "new",
     })
+
+
+def summarize_service_issue(
+    transcript: str,
+    *,
+    language_code: str = DEFAULT_LANGUAGE,
+) -> str:
+    """Turn a call transcript into a concise, technician-ready work description."""
+    if not transcript or not transcript.strip():
+        return ""
+    language = normalize_language_code(language_code)
+    summary = chat_completion(
+        messages=[
+            {
+                "role": "system",
+                "content": (
+                    "Rewrite the customer's message as one concise service-job "
+                    "description for a technician. Do not copy the dialogue "
+                    "verbatim. Keep the customer's language, preserve stated "
+                    "symptoms and requested work, omit greetings and personal "
+                    "details, and do not infer causes, repairs, or facts. Output "
+                    "only the description."
+                ),
+            },
+            {
+                "role": "user",
+                "content": f"Language: {language}\nCustomer message: {transcript.strip()}",
+            },
+        ],
+        temperature=0.2,
+        max_tokens=120,
+    ).strip().strip('"')
+    return summary or transcript.strip()
 
 
 # ---------------------------------------------------------------------------
@@ -464,6 +501,7 @@ def localize_for_customer(
 
 __all__ = [
     "extract_lead_details",
+    "summarize_service_issue",
     "voice_note_to_invoice_fields",
     "daily_business_briefing",
     "find_stalled_jobs_and_payments",
