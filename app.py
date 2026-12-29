@@ -1714,9 +1714,19 @@ def _seed_default_services():
         db.session.rollback()
 
 
-if __name__ == "__main__":
+def _init_db():
+    """Create tables and seed defaults. Idempotent — safe to call on import."""
     with app.app_context():
         db.create_all()
         _seed_default_owner()
         _seed_default_services()
+
+
+if __name__ == "__main__":
+    _init_db()
     app.run(debug=False, port=5000, host="0.0.0.0")
+
+
+# Initialize the database on import as well (needed for serverless platforms
+# like Vercel where app.py is imported, never executed as __main__).
+_init_db()
